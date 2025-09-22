@@ -1,0 +1,15 @@
+&jules_surface
+all_tiles=1,
+cor_mo_iter=3,
+iscrntdiag=0,
+l_aggregate=.false.,
+l_anthrop_heat_src=.false.,
+l_elev_land_ice=.false.,
+l_elev_lw_down=.false.,
+l_epot_corr=.true.,
+l_flake_model=.false.,
+l_land_ice_imp=.true.,
+l_mo_buoyancy_calc=.false.,
+l_point_data=.true.,
+l_urban2t=.false.,
+/

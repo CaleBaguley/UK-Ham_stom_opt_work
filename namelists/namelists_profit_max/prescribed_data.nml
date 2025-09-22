@@ -1,0 +1,16 @@
+&jules_prescribed
+n_datasets=1,
+/
+&jules_prescribed_dataset
+data_end='2018-12-31 23:30:00',
+data_period=86400,
+data_start='1999-01-01 00:00:00',
+file='/Users/jb14389/Desktop/JULES/data/Alice_Holt/lai/LAI_data_Sami_1999_2018.nc',
+interp='nf',
+is_climatology=.false.,
+nvars=1,
+read_list=.false.,
+tpl_name='',
+var='lai',
+var_name='lai_pft',
+/

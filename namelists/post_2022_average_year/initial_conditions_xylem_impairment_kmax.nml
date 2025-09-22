@@ -1,0 +1,11 @@
+&jules_initial
+const_val=0.0,275.0,10.0,0.0,50.0,0.75,1.0,278.0,0.759,3.0,
+dump_file=.true.,
+!!file='../../../outputs/impairment_kmax/latest_run/local_UK-Ham_fluxnet2015_UK-Ham_end_state.nc',
+file='../../../outputs/stom_opt_profit_max/latest_run/local_UK-Ham_fluxnet2015_UK-Ham_end_state.nc',
+nvars=10,
+total_snow=.true.,
+use_file=10*.false.,
+var='canopy','tstar_tile','cs','gs','rgrain','snow_tile',
+'sthuf','t_soil','sthzw','zw',
+/
