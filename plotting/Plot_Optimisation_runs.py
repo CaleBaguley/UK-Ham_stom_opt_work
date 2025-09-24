@@ -38,6 +38,8 @@ for file in os.listdir(source_folder):
         optimisation_run_files.append(os.path.join(source_folder, file))
 
 print(f"Found {len(optimisation_run_files)} optimisation run files")
+for file in optimisation_run_files:
+    print(f" - {file}")
 
 # Get the labels from the file names
 for file in optimisation_run_files:
