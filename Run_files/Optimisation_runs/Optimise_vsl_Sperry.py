@@ -29,7 +29,7 @@ variable_names = 'vsl_io'
 variable_namelists = 'jules_pftparm'
 variable_namelist_files = 'pft_params.nml'
 
-run_id_prefix = 'Sperry_vsl_pft_optimisation'
+run_id_prefix = 'Sperry_vsl_optimisation'
 if spring_summer_only:
     run_id_prefix = run_id_prefix + "_spring_summer"
 elif summer_only:
