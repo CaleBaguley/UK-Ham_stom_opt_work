@@ -1,3 +1,6 @@
+from pickle import FALSE
+
+from matplotlib.lines import lineStyles
 from xarray import open_dataset, concat
 from copy import deepcopy
 import matplotlib.pyplot as plt
@@ -26,12 +29,9 @@ psi_root_key = "psi_root_zone_pft"
 psi_leaf_key = "psi_leaf_pft"
 PLC_key = "PLC_pft"
 
-# Labels
-labels = ["profit max", "kmax impairment", "whole trunk impairment"]
-
 # Plot settings
 smoothing_window = 4
-fig_size = (10, 8)
+fig_size = (20, 28)
 
 lower_percentile = 0.16
 upper_percentile = 0.84
@@ -42,13 +42,15 @@ upper_percentile = 0.84
 JULES_output_files, labels, data_colours = run_input_handeling(sys.argv,
                                                                default_files=
                                    ["../../outputs/2022_and_two_average_years/stom_opt_profit_max/latest_run/"],
-                                                               default_labels = ["profit_max"],
+                                                               default_labels = ["profit\nmax"],
                                                                default_colours = ["red"],
                                                                SOX_files=[],
                                                                impairment_files=
                                    ["../../outputs/2022_and_two_average_years/impairment_kmax/latest_run/",
                                     "../../outputs/2022_and_two_average_years/impairment_whole_trunk/latest_run/"
                                    ],
+                                                               impairment_labels=["kmax\nimpairment",
+                                                                                  "whole\ntrunk\nimpairment"],
                                                                experimental_file=[],
                                                                experimental_label=[],
                                                                experimental_colour=[])
@@ -192,6 +194,9 @@ for i in range(1, len(JULES_output_data_combined)):
 
     # Calculate difference in leaf water potential
     if stress_indicator[i] == 'wp':
+        JULES_output_data_combined[i][psi_root_key + '_dif'] = (JULES_output_data_combined[i][psi_root_key]
+                                                                - JULES_output_data_combined[0][psi_root_key])
+
         JULES_output_data_combined[i][psi_leaf_key + '_dif'] = (JULES_output_data_combined[i][psi_leaf_key]
                                                                 - JULES_output_data_combined[0][psi_leaf_key])
 
@@ -252,7 +257,7 @@ for i in range(1, len(JULES_output_data_combined)):
     print(f" 2023: [{median_Qle_dif_2023.values.min()}, {median_Qle_dif_2023.values.max()}]")
 
 # -- Plot the data --
-fig, axs = plt.subplots(7, figsize=fig_size, sharex=True, height_ratios = [2,1,2,1,2,1,2])
+fig, axs = plt.subplots(8, figsize=fig_size, sharex=True, height_ratios = [2,1,2,1,2,1,1,2])
 
 
 for i in range(len(JULES_output_data_combined)):
@@ -337,7 +342,7 @@ for i in range(len(JULES_output_data_combined)):
                             color=data_colours[i],
                             zorder = 1)"""
 
-    if stress_indicator[i] == 'wp':
+    if (stress_indicator[i] == 'wp'):
 
         # Plot leaf water potential
         axs[4].plot(JULES_output_data_combined[i].time.values,
@@ -356,31 +361,47 @@ for i in range(len(JULES_output_data_combined)):
                             alpha=0.3, color=data_colours[i],
                             zorder = 1)"""
 
+        # Plot the root water potential
+        axs[4].plot(JULES_output_data_combined[i].time.values,
+                    JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_root_key].values,
+                    linestyle = ':',
+                    label=labels[i],
+                    color=data_colours[i],
+                    zorder = 3)
+
         # Plot the difference in leaf water potential
-        if i > 0:
+        if (i > 0):
             axs[5].plot(JULES_output_data_combined[i].time.values,
-                        JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_leaf_key + '_dif'].values,
+                        JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_root_key + '_dif'].values,
                         label=labels[i],
                         color=data_colours[i],
                         zorder=3)
             axs[5].fill_between(JULES_output_data_combined[i].time.values,
-                                JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[psi_leaf_key+ '_dif'].values,
-                                JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[psi_leaf_key+ '_dif'].values,
+                                JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[psi_root_key+ '_dif'].values,
+                                JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[psi_root_key+ '_dif'].values,
                                 alpha=0.5, color=data_colours[i],
                                 zorder=2)
-            """axs[5].fill_between(JULES_output_data_combined[i].time.values,
-                                JULES_output_data_combined[i].quantile(0.05, dim='run_year')[psi_leaf_key+ '_dif'].values,
-                                JULES_output_data_combined[i].quantile(0.95, dim='run_year')[psi_leaf_key+ '_dif'].values,
-                                alpha=0.3, color=data_colours[i],
-                                zorder=1)"""
+
+            axs[6].plot(JULES_output_data_combined[i].time.values,
+                        JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_leaf_key + '_dif'].values,
+                        label=labels[i],
+                        color=data_colours[i],
+                        zorder=3)
+            axs[6].fill_between(JULES_output_data_combined[i].time.values,
+                                JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[
+                                    psi_leaf_key + '_dif'].values,
+                                JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[
+                                    psi_leaf_key + '_dif'].values,
+                                alpha=0.5, color=data_colours[i],
+                                zorder=2)
 
         # Plot PLC
-        axs[6].plot(JULES_output_data_combined[i].time.values,
+        axs[7].plot(JULES_output_data_combined[i].time.values,
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')[PLC_key].values,
                     label=labels[i],
                     color=data_colours[i],
                     zorder = 3)
-        axs[6].fill_between(JULES_output_data_combined[i].time.values,
+        axs[7].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[PLC_key].values,
                             JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[PLC_key].values,
                             alpha=0.5, color=data_colours[i],
@@ -418,10 +439,10 @@ axs[2].fill_between(observation_data_2022.time.values,
                     color="black", label="Observation 2022")
 
 
-# Add horizontal zero line to the difference plots
+"""# Add horizontal zero line to the difference plots
 axs[1].axhline(0, color='black', lw=0.5, ls='--')
 axs[3].axhline(0, color='black', lw=0.5, ls='--')
-axs[5].axhline(0, color='black', lw=0.5, ls='--')
+axs[5].axhline(0, color='black', lw=0.5, ls='--')"""
 
 # Format the plot
 # Set x range
@@ -437,8 +458,37 @@ axs[1].set_ylabel('GPP difference\n(gC $m^{-2}$ day$^{-1}$)')
 axs[2].set_ylabel('Latent heat\n(W $m^{-2}$)')
 axs[3].set_ylabel('Latent heat\ndifference\n(W $m^{-2}$)')
 axs[4].set_ylabel('leaf water\npotential\n(MPa)')
-axs[5].set_ylabel("leaf water\npotential\ndifference\n(MPa)")
-axs[6].set_ylabel('maximum daily\nPLC (%)')
+axs[5].set_ylabel("root water\npotential\ndifference\n($MPa$)")
+axs[6].set_ylabel("leaf water\npotential\ndifference\n($MPa$)")
+axs[7].set_ylabel('maximum daily\nPLC (%)')
+
+for current_axs in axs:
+    current_axs.grid(visible=True, which='major', axis='both', color='black', linestyle='-', linewidth=0.25, alpha=0.5)
+    current_axs.grid(visible=True, which='minor', axis='both', color='black', linestyle='-', linewidth=0.1, alpha=0.2)
+    current_axs.minorticks_on()
+
+# Cap the y-axis of the difference plots
+cap_ylim_mask = [False,
+                 False,
+                 False,
+                 False,
+                 False,
+                 False,
+                 False,
+                 False]
+cap_ylim_values = [6,
+                   6,
+                   6,
+                   6,
+                   6,
+                   31,
+                   6,
+                   6]
+for i in np.argwhere(cap_ylim_mask).flatten():
+    yrange = axs[i].get_ylim()
+    yrange_min = max(yrange[0], -cap_ylim_values[i])
+    yrange_max = min(yrange[1],  cap_ylim_values[i])
+    axs[i].set_ylim(yrange_min, yrange_max)
 
 # Set legend
 # Add a legend to the plots
@@ -451,10 +501,12 @@ for i in range(len(JULES_output_data_combined)):
     legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], lw=2))
 
 # Add the observation lines to the legend
-legend_labels.append(f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
+legend_labels.append(f"Observation\n{int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th\npercentile")
 legend_lines.append(plt.Line2D([0], [0], color="black", lw=2, alpha=0.3))
 
-axs[0].legend(legend_lines, legend_labels, ncol=3, loc="upper left")
+axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+
+plt.subplots_adjust(left=0.1, right=0.85, top=0.95, bottom=0.05)
 
 # -- Save the plot --
 plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_averge_years_reduced_models_with_difference.png")
