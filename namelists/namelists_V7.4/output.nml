@@ -26,7 +26,7 @@ var_name='Rnet','SWnet','LWup','Qle','Qh','Qg','GPP','NPP',
 'AutoResp','Qtau','AvgSurfT','Albedo','RadT','SnowFrac',
 'Evap','ECanop','TVeg','SubSnow','Qr','Qs','Qsb',
 'SMLiqFrac','SMFrozFrac','SoilMoist','SoilTemp','Canoplnt',
-'SWE','SWEVeg','SnowDepth','LAI','Snowf','Rainf','lai_pft',
+'SWE','SWEVeg','SnowDepth','LAI','Rainf','Snowf','lai_pft',
 'Psurf','t1p5m','q1p5m','frac_pft','b','hcap','hcon',
 'satcon','sathh','sm_crit','sm_sat','sm_wilt','fsmc','gc','lai',
 'fsmc_gb','precip'
