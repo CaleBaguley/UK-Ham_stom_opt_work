@@ -78,6 +78,9 @@ output_file_names = ["PLC_Plot_timeseries_profit_max_compare_to_three_normal_yea
                      "PLC_Plot_timeseries_kmax_impairment_compare_to_three_normal_years.png",
                      "PLC_Plot_timeseries_whole_trunk_impairment_compare_to_three_normal_years.png"]
 
+gpp_differences = []
+LE_differences = []
+
 # Loop over the different model runs e.g. profit max and kmax impairment
 for k in range(len(JULES_output_files_sets)):
 
@@ -263,27 +266,69 @@ for k in range(len(JULES_output_files_sets)):
     # -------------------------------------------------------
     #  Print run statistics
     # -------------------------------------------------------
+    total_gpp = []
+    total_LE = []
     for i in range(0,len(JULES_output_data_combined)):
 
         print(f"Detais for run set {JULES_output_files_sets[k][i]}:")
 
         # Get total GPP per year
-        total_gpp = JULES_output_data_combined[i][gpp_key].groupby('time.year').sum(dim='time')
+        total_gpp.append(JULES_output_data_combined[i][gpp_key].groupby('time.year').sum(dim='time'))
         print(f"Total GPP for run set {JULES_output_files_sets[k][i]}:")
         for year in range(2021, 2024):
-            print(f"{year}: {np.mean(total_gpp.sel(year=year)):.4g} +- {np.std(total_gpp.sel(year=year)):.4g} gC m-2")
+            print(f"{year}: {np.mean(total_gpp[i].sel(year=year)):.4g} +- {np.std(total_gpp[i].sel(year=year)):.4g} gC m-2")
             #print(total_gpp.sel(year=year))
 
+        # Get total latent heat per year
+        total_LE.append(JULES_output_data_combined[i][latent_heat_key].groupby('time.year').mean(dim='time'))
+        print(f"Total latent heat for run set {JULES_output_files_sets[k][i]}:")
+        for year in range(2021, 2024):
+            print(f"{year}: {np.mean(total_LE[i].sel(year=year)):.4g} +- {np.std(total_LE[i].sel(year=year)):.4g} W m-2")
+            #print(total_LE.sel(year=year))
+
         if(i > 0):
-            print("Mean GPP difference statistics:")
+            print("Mean total GPP difference statistics:")
             for year in range(2021, 2024):
                 print(f"{year}")
 
-                print(f"Mean: {np.mean(JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
-                print(f"STD : {np.std (JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
+                total_gpp_diff = []
+                total_LE_diff = []
+
+                for l in range(len(total_gpp[i])):
+                    for m in range(len(total_gpp[0])):
+                        if(total_gpp[i].first_year.values[l] == total_gpp[0].first_year.values[m] and
+                           total_gpp[i].third_year.values[l] == total_gpp[0].third_year.values[m]):
+                            total_gpp_diff.append(total_gpp[i].sel(year=year).values[l] - total_gpp[0].sel(year=year).values[m])
+                            total_LE_diff.append(total_LE[i].sel(year=year).values[l] - total_LE[0].sel(year=year).values[m])
+                            break
+
+                print(f"Mean total GPP difference: {np.mean(total_gpp_diff):.2g} gC m-2")
+                print(f"STD total GPP difference:  {np.std (total_gpp_diff):.2g} gC m-2")
+
+                print(f"Mean: {365*np.mean(JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
+                print(f"STD : {365*np.std (JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
+
+                print(f"Mean total LE difference: {np.mean(total_LE_diff):.2g} W m-2")
+                print(f"STD total LE difference:  {np.std (total_LE_diff):.2g} W m-2")
+
+                gpp_differences.append(deepcopy(total_gpp_diff))
+                LE_differences.append(deepcopy(total_LE_diff))
 
                 #print(f"Mean: {np.mean(JULES_output_data_combined[i].sel(time=str(year)).quantile(0.5, dim='file_name')[gpp_key + '_diff'].values):.2g}")
                 #print(f"STD : {np.std (JULES_output_data_combined[i].sel(time=str(year)).quantile(0.5, dim='file_name')[gpp_key + '_diff'].values):.2g}")
+
+            """# Plot histogram of total GPP differences
+            min_value = min([min(gpp_differences[0]), min(gpp_differences[1]), min(gpp_differences[2])])
+            max_value = max([max(gpp_differences[0]), max(gpp_differences[1]), max(gpp_differences[2])])
+
+            bins = np.linspace(min_value, max_value, 21)
+
+            plt.hist(gpp_differences[-3], bins=20, label = "2021")
+            plt.hist(gpp_differences[-2], bins=20, label = "2022")
+            plt.hist(gpp_differences[-1], bins=20, label = "2023")
+            plt.legend()
+            plt.title(f"Histogram of total GPP differences: {titles[k]}")
+            plt.show()"""
 
             print("Mean Latent heat difference statistics:")
             for year in range(2021, 2024):
