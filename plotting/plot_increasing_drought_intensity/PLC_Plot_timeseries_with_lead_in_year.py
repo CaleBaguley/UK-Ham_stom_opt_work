@@ -23,6 +23,8 @@ keys_of_interest_wp = keys_of_interest + ["psi_leaf_pft",
                                           "psi_root_zone_pft",
                                           "PLC_pft"]
 
+plt_output_file = "../plots/increasing_drought_intensity/PLC_Plot_timeseries_with_lead_in_year.png"
+
 smoothing_window = 4 # days
 
 lower_percentile = 0.16
@@ -39,7 +41,7 @@ stress_indicator = ["beta",
 wp_range = [-2.5,0] # MPa
 
 # Plot formatting options
-figsize = (16, 9)
+figsize = (10, 8)
 title_txt  = {'fontname': 'Helvetica Neue', 'fontsize': 32, 'fontweight': 'bold'}
 axis_txt   = {'fontname': 'Helvetica Neue', 'fontsize': 23, 'fontweight': 'bold'}
 legend_txt = {'fontsize': 20}
@@ -168,6 +170,14 @@ for i in range(len(combined_run_data_50th_percentile)):
                         alpha=0.3)
 
     if stress_indicator[i] == "wp":
+
+        # Psi_root
+        axs[2].plot(combined_run_data_50th_percentile[i]["time"],
+                    combined_run_data_50th_percentile[i]["psi_root_zone_pft"],
+                    color=data_colours[i],
+                    label=labels[i],
+                    linestyle='--')
+
         # Psi_leaf
         axs[2].plot(combined_run_data_50th_percentile[i]["time"],
                     combined_run_data_50th_percentile[i]["psi_leaf_pft"],
@@ -201,11 +211,25 @@ for i in range(len(combined_run_data_50th_percentile)):
                             combined_run_data_upper_percentile[i]["fsmc"].values,
                             color=data_colours[i],
                             alpha=0.3)
+# -- Format and save the plot --
+
+# Set y-axis labels
+axs[0].set_ylabel('GPP (gC $m^{-2}$ day$^{-1}$)')
+axs[1].set_ylabel('Latent heat (W $m^{-2}$)')
+axs[2].set_ylabel('Leaf water potential (MPa)')
+axs[3].set_ylabel('maximum daily PLC (%)')
 
 # Remove hspace
 plt.subplots_adjust(hspace=0.0)
 
-plt.xlim(np.datetime64("2023-01-01"), np.datetime64("2026-01-01"))
+#plt.xlim(np.datetime64("2023-01-01"), np.datetime64("2026-01-01"))
 axs[2].set_ylim(-2.5, 0)
 
-plt.show()
+# Add gridlines
+for ax in axs:
+    ax.grid(visible=True, which='major', color='lightgrey', linestyle='-')
+    ax.grid(visible=True, which='minor', color='lightgrey', linestyle='-', alpha=0.2)
+    ax.minorticks_on()
+
+plt.savefig(plt_output_file, bbox_inches='tight', dpi=300)
+plt.close()
