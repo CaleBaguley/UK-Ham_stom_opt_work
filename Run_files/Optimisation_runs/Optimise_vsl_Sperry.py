@@ -49,7 +49,7 @@ variable_bounds = [[17.44, 46.42]]
 keep_dump_files = False
 tmp_folder = None
 overwrite_tmp_files = False
-overwrite_output_files = False
+overwrite_output_files = True
 append_to_run_info = False
 save_rmse = True
 save_run_time = True
@@ -94,7 +94,7 @@ if('GPP' in observational_variable_keys):
 
 print(observation_data.head())
 
-obs_variable_weights = [1/np.mean(observation_data['GPP']), 1/np.mean(observation_data['LE'])]
+obs_variable_weights = [1,0] #[1/np.mean(observation_data['GPP']), 1/np.mean(observation_data['LE'])]
 
 print("Starting optimisation...")
 optimise_variable(jules_executable_address,
