@@ -11,6 +11,8 @@ output_address = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/
 
 other_years_range = [2011, 2018]
 
+num_years = 2
+
 # -- Load and set up the data -- #
 # Load the data
 data_2022 = xarray.open_dataset(source_file_2022)
@@ -25,9 +27,9 @@ if other_years_range is not None:
     data_other_years = data_other_years.sel(time=slice(str(other_years_range[0]), str(other_years_range[1])))
 
 # -- create repeated 2022 data -- #
-five_year_data = data_2022.copy(deep=True)
+run_years_data = data_2022.copy(deep=True)
 
-for i in range(5):
+for i in range(num_years):
     new_year = data_2022.copy(deep=True)
     new_year = new_year.assign_coords(time=pd.date_range(f'202{3+i}-01-01',
                                                           periods=len(new_year.time),
@@ -36,22 +38,22 @@ for i in range(5):
     # Halve the precipitation for each year
     new_year['Precip'] = new_year['Precip']/(2**(i+1))
 
-    # Set the spring rainfall to 0 for the new year
+    """# Set the spring rainfall to 0 for the new year
     spring_entries = 3 <= new_year['time.month']
     spring_entries &= new_year['time.month'] <= 5
-    new_year['Precip'].loc[spring_entries] = 0
+    new_year['Precip'].loc[spring_entries] = 0"""
 
-    five_year_data = xarray.concat([five_year_data, new_year], dim='time')
+    run_years_data = xarray.concat([run_years_data, new_year], dim='time')
 
 # Sort the data by time
-five_year_data = five_year_data.sortby('time')
+run_years_data = run_years_data.sortby('time')
 
-plt.plot(five_year_data['time'], five_year_data['Precip'][:,0,0], label='Precipitation', color='blue')
-plt.show()
+"""plt.plot(run_years_data['time'], run_years_data['Precip'][:, 0, 0], label='Precipitation', color='blue')
+plt.show()"""
 
 # save the data
 print(f"Saving data for increasing drought intensity.")
-five_year_data.to_netcdf(output_address + f"alice_holt_met_data_2022_increasing_drought_intensity.nc")
+run_years_data.to_netcdf(output_address + f"alice_holt_met_data_2022_increasing_drought_intensity.nc")
 
 # -- add non drought year in front of the drought years -- #
 
@@ -71,7 +73,7 @@ for year in range(other_years_range[0], other_years_range[1]):
     print(f"Creating data for {year} followed by increasing drought intensity years.")
 
     # Get a copy of the increasing drought intensity data
-    current_data = five_year_data.copy(deep=True)
+    current_data = run_years_data.copy(deep=True)
 
     # Get a copy of the data for the preceding year
     preceding_year_data = data_other_years.sel(time=str(year)).copy(deep=True)
