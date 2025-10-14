@@ -202,7 +202,7 @@ observation_data_daily_50               = observation_data.groupby('day_of_year'
 observation_data_daily_upper_percentile = observation_data.groupby('day_of_year').quantile(upper_percentile, dim='time')
 
 # -- Plot the data --
-fig, axs = plt.subplots(3, figsize=fig_size, sharex=True)
+fig, axs = plt.subplots(4, figsize=fig_size, sharex=True)
 
 
 for i in range(len(JULES_output_data_combined)):
@@ -247,19 +247,40 @@ for i in range(len(JULES_output_data_combined)):
                         color=data_colours[i],
                         zorder = 1)"""
 
-    # Plot PLC
+    # Plot psi_root and psi_leaf
     if stress_indicator[i] == 'wp':
         axs[2].plot(JULES_output_data_combined[i].time.values,
+                    JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_root_key].values,
+                    label=f"{labels[i]} - root",
+                    color=data_colours[i],
+                    linestyle=':',
+                    zorder = 3)
+        axs[2].plot(JULES_output_data_combined[i].time.values,
+                    JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_leaf_key].values,
+                    label=f"{labels[i]} - leaf",
+                    color=data_colours[i],
+                    linestyle='-',
+                    zorder = 3)
+        axs[2].fill_between(JULES_output_data_combined[i].time.values,
+                            JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[psi_leaf_key].values,
+                            JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[psi_leaf_key].values,
+                            alpha=0.5,
+                            color=data_colours[i],
+                            zorder = 2)
+
+    # Plot PLC
+    if stress_indicator[i] == 'wp':
+        axs[3].plot(JULES_output_data_combined[i].time.values,
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')[PLC_key].values,
                     label=labels[i],
                     color=data_colours[i],
                     zorder = 3)
-        axs[2].fill_between(JULES_output_data_combined[i].time.values,
+        axs[3].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[PLC_key].values,
                             JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[PLC_key].values,
                             alpha=0.5, color=data_colours[i],
                             zorder = 2)
-        """axs[2].fill_between(JULES_output_data_combined[i].time.values,
+        """axs[3].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(0.05, dim='run_year')[PLC_key].values,
                             JULES_output_data_combined[i].quantile(0.95, dim='run_year')[PLC_key].values,
                             alpha=0.3, color=data_colours[i],
@@ -299,11 +320,12 @@ axs[0].set_xlim([np.datetime64("2021-01-01"), np.datetime64("2024-01-01")])
 plt.subplots_adjust(hspace=0.0)
 
 # Set labels
-axs[2].set_xlabel("Time")
+axs[3].set_xlabel("Time")
 # Set y-axis labels
 axs[0].set_ylabel('GPP (gC $m^{-2}$ day$^{-1}$)')
 axs[1].set_ylabel('Latent heat (W $m^{-2}$)')
-axs[2].set_ylabel('maximum daily PLC (%)')
+axs[2].set_ylabel('water potential (MPa)')
+axs[3].set_ylabel('maximum daily PLC (%)')
 
 # Set legend
 # Add a legend to the plots
