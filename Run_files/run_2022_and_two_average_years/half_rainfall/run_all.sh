@@ -2,12 +2,12 @@
 
 me="$(basename "$(test -L "$0" && readlink "$0" || echo "$0")")"
 echo "$me"
-yourfilenames=`ls ./*.sh`
+yourfilenames=`ls ./*.py`
 for eachfile in $yourfilenames
 do
   if [ "$eachfile" != "./$me" ]; then
     echo "Running file: $eachfile"
-    bash $eachfile
+    python $eachfile
 
     # Check if the script ran successfully
     if [ $? -ne 0 ]; then
