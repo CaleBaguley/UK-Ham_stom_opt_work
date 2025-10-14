@@ -31,10 +31,14 @@ PLC_key = "PLC_pft"
 
 # Plot settings
 smoothing_window = 4
-fig_size = (20, 28)
+fig_size = (10, 14)
 
 lower_percentile = 0.16
 upper_percentile = 0.84
+
+# Drought period
+start_of_drought_date = np.datetime64("2022-06-10")
+end_of_drought_date = np.datetime64("2022-08-15")
 
 # -- Source files --
 # Handle input arguments
@@ -96,7 +100,7 @@ observation_data_2022 = observation_data_2022.rename(columns={"time": "DateTime"
 
 # Reduce to key observation data
 observation_data      = observation_data[["DateTime", "LE", "GPP"]]
-observation_data_2022 = observation_data_2022[["DateTime", "LE"]]
+observation_data_2022 = observation_data_2022[["DateTime", "LE", "Rainf"]]
 
 # Convert the date to a datetime object
 observation_data['time']      = pd.to_datetime(observation_data['DateTime'])
@@ -459,6 +463,10 @@ axs[1].axhline(0, color='black', lw=0.5, ls='--')
 axs[3].axhline(0, color='black', lw=0.5, ls='--')
 axs[5].axhline(0, color='black', lw=0.5, ls='--')"""
 
+# Mark the 2022 drought period
+for ax in axs:
+    ax.axvspan(start_of_drought_date, end_of_drought_date, alpha=0.5, color='grey', zorder=0)
+
 # Format the plot
 # Set x range
 axs[0].set_xlim([np.datetime64("2021-01-01"), np.datetime64("2024-01-01")])
@@ -524,6 +532,6 @@ axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", bbox_to_anc
 plt.subplots_adjust(left=0.1, right=0.85, top=0.95, bottom=0.05)
 
 # -- Save the plot --
-plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_averge_years_reduced_models_with_percentage_difference.png")
+plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_averge_years_reduced_models_with_percentage_difference.png", dpi=300)
 plt.close()
 
