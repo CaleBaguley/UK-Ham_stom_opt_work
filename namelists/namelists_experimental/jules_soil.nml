@@ -18,4 +18,7 @@ sm_levels=6,
 soilhc_method=2,
 zsmc=0.1,
 zst=0.1,
+l_bound_soil_wp=.true.,
+l_ds_correction_io = .false.,.false.,.True.,.True.,.True.,.True.,
+!!ds_psi = -5e6
 /

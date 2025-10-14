@@ -1,6 +1,6 @@
 &jules_vegetation
 can_model=4,
-can_rad_mod=6,
+can_rad_mod=1,
 fsmc_shape=1,
 ilayers=10,
 l_bvoc_emis=.false.,
@@ -19,9 +19,15 @@ l_triffid=.false.,
 l_use_pft_psi=.true.,
 l_vegcan_soilfx=.true.,
 l_vegdrag_pft=5*.false.,
+l_big_leaf_canopy_correction=5*.false.,
 photo_model=2,
 stomata_model=2,
 photo_acclim_model=0,
 photo_act_model=1,
 photo_jv_model=1,
+leaf_flux_mod=2,
+som_base_parm=1,
+som_n_sample=800,
+som_psi_aprox_method=2,
+som_profit_model=1
 /
