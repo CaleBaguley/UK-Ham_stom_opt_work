@@ -505,94 +505,106 @@ plt.close()
 # -- Identify and print the outliers --
 print("Identifying and printing outliers...")
 
-for drought_run_index in range(len(drought_run_labels)):
-    print(f"\n Drought run: {drought_run_labels[drought_run_index]}")
+for i, label in enumerate(["Drought year", "Post drought year"]):
+    print(f"\n{label}")
+    for drought_run_index in range(len(drought_run_labels)):
+        print(f"\n Drought run: {drought_run_labels[drought_run_index]}")
 
-    for model_index in range(len(model_labels)):
-        print(f"\n  Model: {model_labels[model_index]}")
+        for model_index in range(len(model_labels)):
+            print(f"\n  Model: {model_labels[model_index]}")
 
-        # GPP differences
-        current_data = model_drought_differences_GPP[model_index, drought_run_index, :, 1].flatten()
-        q1 = np.percentile(current_data, 25)
-        q3 = np.percentile(current_data, 75)
-        iqr = q3 - q1
-        lower_bound = q1 - 1.5 * iqr
-        upper_bound = q3 + 1.5 * iqr
-        lower_outlier = current_data < lower_bound
-        upper_outlier = current_data > upper_bound
-        outlier = lower_outlier | upper_outlier
+            # GPP differences
+            current_data = model_drought_differences_GPP[model_index, drought_run_index, :, i+1].flatten()
+            q1 = np.percentile(current_data, 25)
+            q3 = np.percentile(current_data, 75)
+            iqr = q3 - q1
+            lower_bound = q1 - 1.5 * iqr
+            upper_bound = q3 + 1.5 * iqr
+            lower_outlier = current_data < lower_bound
+            upper_outlier = current_data > upper_bound
+            outlier = lower_outlier | upper_outlier
 
-        if outlier.any():
-            print(f"   Drought year GPP difference outliers:")
+            print(f"\n   GPP median: {np.median(current_data):.2f} gC m^-2")
+            print(f"   GPP difference Q1 = {q1:.2f}, Q3 = {q3:.2f}, IQR = {iqr:.2f}")
+            print(f"   GPP difference bounds: lower = {lower_bound:.2f}, upper = {upper_bound:.2f}")
+            if outlier.any():
+                print(f"   Drought year GPP difference outliers:")
 
-            for run_id in range(len(outlier)):
+                for run_id in range(len(outlier)):
 
-                if outlier[run_id]:
-                    print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
-                          f"Outlier value: {current_data[run_id]} gC m^-2, "
-                          f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
+                    if outlier[run_id]:
+                        print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
+                              f"Outlier value: {current_data[run_id]:.2f} gC m^-2, "
+                              f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
 
-        # GPP percentage differences
-        current_data = model_drought_percentage_differences_GPP[model_index, drought_run_index, :, 1].flatten()
-        q1 = np.percentile(current_data, 25)
-        q3 = np.percentile(current_data, 75)
-        iqr = q3 - q1
-        lower_bound = q1 - 1.5 * iqr
-        upper_bound = q3 + 1.5 * iqr
-        lower_outlier = current_data < lower_bound
-        upper_outlier = current_data > upper_bound
-        outlier = lower_outlier | upper_outlier
+            # GPP percentage differences
+            current_data = model_drought_percentage_differences_GPP[model_index, drought_run_index, :, i+1].flatten()
+            q1 = np.percentile(current_data, 25)
+            q3 = np.percentile(current_data, 75)
+            iqr = q3 - q1
+            lower_bound = q1 - 1.5 * iqr
+            upper_bound = q3 + 1.5 * iqr
+            lower_outlier = current_data < lower_bound
+            upper_outlier = current_data > upper_bound
+            outlier = lower_outlier | upper_outlier
 
-        if outlier.any():
-            print(f"   Drought year GPP percentage difference outliers:")
+            print(f"\n   GPP percentage median: {np.median(current_data):.2f} %")
+            print(f"   GPP percentage difference Q1 = {q1:.2f}, Q3 = {q3:.2f}, IQR = {iqr:.2f}")
+            print(f"   GPP percentage difference bounds: lower = {lower_bound:.2f}, upper = {upper_bound:.2f}")
+            if outlier.any():
+                print(f"   Drought year GPP percentage difference outliers:")
 
-            for run_id in range(len(outlier)):
+                for run_id in range(len(outlier)):
 
-                if outlier[run_id]:
-                    print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
-                          f"Outlier value: {current_data[run_id]} %, "
-                          f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
+                    if outlier[run_id]:
+                        print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
+                              f"Outlier value: {current_data[run_id]:.2f} %, "
+                              f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
 
-        # LE differences
-        current_data = model_drought_differences_LE[model_index, drought_run_index, :, 1].flatten()
-        q1 = np.percentile(current_data, 25)
-        q3 = np.percentile(current_data, 75)
-        iqr = q3 - q1
-        lower_bound = q1 - 1.5 * iqr
-        upper_bound = q3 + 1.5 * iqr
-        lower_outlier = current_data < lower_bound
-        upper_outlier = current_data > upper_bound
-        outlier = lower_outlier | upper_outlier
+            # LE differences
+            current_data = model_drought_differences_LE[model_index, drought_run_index, :, i+1].flatten()
+            q1 = np.percentile(current_data, 25)
+            q3 = np.percentile(current_data, 75)
+            iqr = q3 - q1
+            lower_bound = q1 - 1.5 * iqr
+            upper_bound = q3 + 1.5 * iqr
+            lower_outlier = current_data < lower_bound
+            upper_outlier = current_data > upper_bound
+            outlier = lower_outlier | upper_outlier
 
-        if outlier.any():
-            print(f"   Drought year LE difference outliers:")
+            print(f"\n   LE median: {np.median(current_data):.2f} mm m^-2")
+            print(f"   LE difference Q1 = {q1:.2f}, Q3 = {q3:.2f}, IQR = {iqr:.2f}")
+            print(f"   LE difference bounds: lower = {lower_bound:.2f}, upper = {upper_bound:.2f}")
+            if outlier.any():
+                print(f"   Drought year LE difference outliers:")
 
-            for run_id in range(len(outlier)):
+                for run_id in range(len(outlier)):
 
-                if outlier[run_id]:
-                    print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
-                          f"Outlier value: {current_data[run_id]} mm m-2, "
-                          f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
+                    if outlier[run_id]:
+                        print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
+                              f"Outlier value: {current_data[run_id]:.2f} mm m-2, "
+                              f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
 
-        # LE percentage differences
-        current_data = model_drought_percentage_differences_LE[model_index, drought_run_index, :, 1].flatten()
-        q1 = np.percentile(current_data, 25)
-        q3 = np.percentile(current_data, 75)
-        iqr = q3 - q1
-        lower_bound = q1 - 1.5 * iqr
-        upper_bound = q3 + 1.5 * iqr
-        lower_outlier = current_data < lower_bound
-        upper_outlier = current_data > upper_bound
-        outlier = lower_outlier | upper_outlier
+            # LE percentage differences
+            current_data = model_drought_percentage_differences_LE[model_index, drought_run_index, :, i+1].flatten()
+            q1 = np.percentile(current_data, 25)
+            q3 = np.percentile(current_data, 75)
+            iqr = q3 - q1
+            lower_bound = q1 - 1.5 * iqr
+            upper_bound = q3 + 1.5 * iqr
+            lower_outlier = current_data < lower_bound
+            upper_outlier = current_data > upper_bound
+            outlier = lower_outlier | upper_outlier
 
-        if outlier.any():
-            print(f"   Drought year LE percentage difference outliers:")
+            print(f"\n   LE percentage median: {np.median(current_data):.2f} %")
+            print(f"   LE percentage difference Q1 = {q1:.2f}, Q3 = {q3:.2f}, IQR = {iqr:.2f}")
+            print(f"   LE percentage difference bounds: lower = {lower_bound:.2f}, upper = {upper_bound:.2f}")
+            if outlier.any():
+                print(f"   Drought year LE percentage difference outliers:")
 
-            for run_id in range(len(outlier)):
+                for run_id in range(len(outlier)):
 
-                if outlier[run_id]:
-                    print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
-                          f"Outlier value: {current_data[run_id]} %, "
-                          f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
-
-
+                    if outlier[run_id]:
+                        print(f"    Run years: {model_average_run_years[model_index][run_id]}, "
+                              f"Outlier value: {current_data[run_id]:.2f} %, "
+                              f" ({'lower' if lower_outlier[run_id] else 'upper'} outlier)")
