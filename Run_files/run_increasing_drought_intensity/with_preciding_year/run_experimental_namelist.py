@@ -11,7 +11,7 @@ alternative_namelist_file_addresses = ["../../../namelists/increasing_drought_in
                                        "../../../namelists/increasing_drought_intensity_namelists/output_experimental.nml",
                                        "../../../namelists/increasing_drought_intensity_namelists/timesteps.nml",
                                        "../../../namelists/increasing_drought_intensity_namelists/prescribed_data.nml",
-                                       "../../../namelists/increasing_drought_intensity_namelists/drive.nml"]
+                                       "../../../namelists/increasing_drought_intensity_namelists/drive_with_preciding_year.nml"]
 alternative_namelist_file_names = ["initial_conditions.nml",
                                    "output.nml",
                                    "timesteps.nml",
@@ -44,6 +44,11 @@ for i, file_adress in enumerate(alternative_namelist_file_addresses):
     print("Copying file: ", file_adress)
     print("cp " + file_adress + " tmp/" + alternative_namelist_file_names[i])
     os.system("cp " + file_adress + " tmp/" + alternative_namelist_file_names[i])
+    if(alternative_namelist_file_names[i] in os.listdir("tmp/")):
+        print(f"Successfully copied {file_adress} to tmp/{alternative_namelist_file_names[i]}")
+    else:
+        print(f"Failed to copy {file_adress} to tmp/{alternative_namelist_file_names[i]}")
+        exit()
 
 # Set the output address in the output namelist
 edit_variable("tmp/output.nml",
