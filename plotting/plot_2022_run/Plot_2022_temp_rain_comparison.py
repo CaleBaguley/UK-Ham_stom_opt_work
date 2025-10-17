@@ -6,7 +6,7 @@ import numpy as np
 observation_file_2022 = "~/Desktop/JULES/data/Example met data/Alice_Holt/data/alice_holt_met_data_2022.csv"
 observation_file_normal_years = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.csv"
 
-smooth_window = 1
+smooth_window = 4 # Days
 
 # Load the observation data
 observation_data_2022 = pd.read_csv(observation_file_2022)
@@ -154,13 +154,25 @@ axs[1].fill_between(percentile_25.index, percentile_05["Rainf"], percentile_95["
 axs[0].plot(observation_data_2022.index, observation_data_2022["Tmax"], color = "blue", zorder = 4, label="2022")
 axs[1].plot(observation_data_2022.index, observation_data_2022["Rainf"], color = "blue", zorder = 4, label="2022")
 
+# Plot 2013 data
+year_index = np.argwhere(years == 2013)[0][0]
+print(year_index)
+axs[0].plot(observation_data_2022.index, normal_years[year_index]["Tmax"], color = "red", zorder = 4, label="2013")
+axs[1].plot(observation_data_2022.index, normal_years[year_index]["Rainf"], color = "red", zorder = 4, label="2013")
+
 # Format the plot
 axs[0].set_ylabel("Maximum daily temperature (C)")
 axs[1].set_ylabel("Rainfall (mm)")
-axs[1].set_xlabel("Date")
 axs[0].set_title("2022 temperature and rainfall compared to the median year")
 axs[0].legend(loc="upper left")
-axs[0].set_xlim(pd.Timestamp(2022, 1, 1), pd.Timestamp(2022, 12, 31))
+x_range = [pd.Timestamp("2022-1-1"), pd.Timestamp("2023-1-1")]
+axs[0].set_xlim(x_range[0], x_range[1])
 plt.subplots_adjust(hspace=0)
+
+# Set x-axis to show months
+axs[1].set_xticks(pd.date_range(start=x_range[0], end=x_range[1], freq='MS'))
+axs[1].set_xticklabels([date.strftime('%b') for date in pd.date_range(start=x_range[0], end=x_range[1], freq='MS')])
+
+
 plt.savefig("../plots/2022_temp_rain_comparison.png")
 plt.close()
