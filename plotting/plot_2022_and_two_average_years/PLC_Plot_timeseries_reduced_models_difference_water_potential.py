@@ -232,7 +232,7 @@ observation_data_daily_upper_percentile = observation_data.groupby('day_of_year'
 
 # -- Print the maximum and minimum difference values --
 print("-- Print the maximum and minimum difference values --")
-print("2022-2023 GPP difference: ")
+print("GPP difference: ")
 for i in range(1, len(JULES_output_data_combined)):
 
     median_gpp_dif = JULES_output_data_combined[i]['GPP_dif'].quantile(0.5, dim='run_year')
@@ -241,12 +241,14 @@ for i in range(1, len(JULES_output_data_combined)):
     median_gpp_dif_2022 = median_gpp_dif.sel(time=slice("2022-01-01","2022-12-31"))
     median_gpp_dif_2023 = median_gpp_dif.sel(time=slice("2023-01-01","2023-12-31"))
 
-    print(f"Difference between {labels[i]} and {labels[0]} range:")
+    label_a = labels[i].replace('\n', ' ')
+    label_b = labels[0].replace('\n', ' ')
+    print(f"Difference between {label_a} and {label_b} range:")
     print(f" 2021: [{median_gpp_dif_2021.values.min()}, {median_gpp_dif_2021.values.max()}]")
     print(f" 2022: [{median_gpp_dif_2022.values.min()}, {median_gpp_dif_2022.values.max()}]")
     print(f" 2023: [{median_gpp_dif_2023.values.min()}, {median_gpp_dif_2023.values.max()}]")
 
-print("\n2022-2023 Qle difference: ")
+print("\nQle difference: ")
 for i in range(1, len(JULES_output_data_combined)):
 
     median_Qle_dif = JULES_output_data_combined[i]['Qle_dif'].quantile(0.5, dim='run_year')
@@ -255,10 +257,29 @@ for i in range(1, len(JULES_output_data_combined)):
     median_Qle_dif_2022 = median_Qle_dif.sel(time=slice("2022-01-01","2022-12-31"))
     median_Qle_dif_2023 = median_Qle_dif.sel(time=slice("2023-01-01","2023-12-31"))
 
-    print(f"Difference between {labels[i]} and {labels[0]} range:")
+    label_a = labels[i].replace('\n', ' ')
+    label_b = labels[0].replace('\n', ' ')
+    print(f"Difference between {label_a} and {label_b} range:")
     print(f" 2021: [{median_Qle_dif_2021.values.min()}, {median_Qle_dif_2021.values.max()}]")
     print(f" 2022: [{median_Qle_dif_2022.values.min()}, {median_Qle_dif_2022.values.max()}]")
     print(f" 2023: [{median_Qle_dif_2023.values.min()}, {median_Qle_dif_2023.values.max()}]")
+
+print("\nLeaf water potential difference: ")
+for i in range(1, len(JULES_output_data_combined)):
+
+    median_psi_dif = JULES_output_data_combined[i][psi_leaf_key + '_dif'].quantile(0.5, dim='run_year')
+
+    median_psi_dif_2021 = median_psi_dif.sel(time=slice("2021-01-01","2021-12-31"))
+    median_psi_dif_2022 = median_psi_dif.sel(time=slice("2022-01-01","2022-12-31"))
+    median_psi_dif_2023 = median_psi_dif.sel(time=slice("2023-01-01","2023-12-31"))
+
+    label_a = labels[i].replace('\n', ' ')
+    label_b = labels[0].replace('\n', ' ')
+    print(f"Difference between {label_a} and {label_b} range:")
+    print(f" 2021: [{median_psi_dif_2021.values.min()}, {median_psi_dif_2021.values.max()}]")
+    print(f" 2022: [{median_psi_dif_2022.values.min()}, {median_psi_dif_2022.values.max()}]")
+    print(f" 2023: [{median_psi_dif_2023.values.min()}, {median_psi_dif_2023.values.max()}]")
+
 
 # -- Plot the data --
 fig, axs = plt.subplots(8, figsize=fig_size, sharex=True, height_ratios = [2,1,2,1,2,1,1,2])
