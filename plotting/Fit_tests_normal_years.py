@@ -1,8 +1,12 @@
+from copy import deepcopy
+from pickletools import read_stringnl_noescape
+
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import bootstrap
 from xarray import open_dataset
 import pandas as pd
+import xarray as xr
 
 import os
 import sys
@@ -12,6 +16,11 @@ currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentfram
 parentdir = os.path.dirname(currentdir)
 sys.path.insert(0, parentdir)
 from input_handeling import run_input_handeling
+
+# -- Settings --
+# Confidence interval for the bootstrap
+confidence_interval = 0.64
+bootstrap_resamples = 1000
 
 # -- Source files --
 observation_file_normal_years = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.csv"
@@ -33,21 +42,21 @@ observation_data = observation_data[["DateTime", "GPP", "LE" ]]
 # Convert the date to a datetime object
 observation_data['time'] = pd.to_datetime(observation_data['DateTime'])
 
-# Convert to xarray
+# Set time as the index
 observation_data = observation_data.set_index('time')
-observation_data = observation_data.to_xarray()
+observation_data = observation_data.drop(columns=["DateTime"])
 
-# Reduce to period 2011 - 2018 (normal years)
-observation_data = observation_data.sel(time=slice("2011-01-01", "2017-12-31"))
+# Convert to xarray
+observation_data = observation_data.to_xarray()
 
 # Convert GPP units to umol m-2 s-1 to gC m-2 s-1
 observation_data["GPP"] = observation_data["GPP"] * 1e-6 * 12.01
 
 # -- Load the JULES output files --
 print("Loading JULES output data...")
-JULES_output_data = []
+Combined_data = deepcopy(observation_data)
 
-for file in JULES_output_files:
+for i, file in enumerate(JULES_output_files):
     # Load the current file
     current_array = open_dataset(file)
 
@@ -66,304 +75,116 @@ for file in JULES_output_files:
     # Convert GPP units to kgC m-2 s-1 to gC m-2 s-1
     current_array["GPP"] = current_array["GPP"] * 1000
 
-    JULES_output_data.append(current_array)
+    # Change the column names to include the label
+    current_array = current_array.rename({"GPP": "GPP_" + labels[i],
+                                          "LE": "LE_" + labels[i]})
 
-# calculate the yearly RMSE for GPP and LE
-print("Calculating yearly RMSE for GPP and LE...")
-rmse_results_yearly = []
-for i in range(len(JULES_output_data)):
-    print("  Calculating RMSE for:", labels[i])
-    yearly_rmse = []
-    for year in range(2011, 2018):
-        # Select the data for the current year
-        jules_year_data = JULES_output_data[i].sel(time=slice(f"{year}-01-01", f"{year}-12-31"))
-        obs_year_data = observation_data.sel(time=slice(jules_year_data.time.values[0], jules_year_data.time.values[-1]))
+    # Round to the nearest half hour to match observation data
+    current_array['time'] = pd.to_datetime(current_array['time'].values)
+    current_array['time'] = current_array['time'].dt.round('30min')
 
-        # Calculate RMSE for GPP
-        dif_vlaues_squared = (jules_year_data["GPP"].values - obs_year_data["GPP"].values)**2
-        gpp_rmse = np.sqrt(np.mean(dif_vlaues_squared))
+    # Combine with the combined data
+    Combined_data = xr.merge([Combined_data, current_array])
 
-        # Bootstrap RMSE for GPP
-        n_bootstrap = 1000
-        bootstrap_rmse = []
-        for _ in range(n_bootstrap):
-            sample_indices = np.random.choice(len(dif_vlaues_squared), size=len(dif_vlaues_squared), replace=True)
-            sample = dif_vlaues_squared[sample_indices]
-            bootstrap_rmse.append(np.sqrt(np.mean(sample)))
+# Reduce to normal years [2011:2018)
+Combined_data = Combined_data.sel(time=slice("2011-01-01", "2017-12-31"))
 
-        gpp_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
+# Drop any rows with NaN values
+Combined_data = Combined_data.dropna(dim="time", how="any")
 
-        # Calculate RMSE for LE
-        dif_vlaues_squared = (jules_year_data["LE"].values - obs_year_data["LE"].values) ** 2
-        le_rmse = np.sqrt(np.mean(dif_vlaues_squared))
+# -- Calculate RMSE with bootstrap confidence intervals --
 
-        for _ in range(n_bootstrap):
-            sample_indices = np.random.choice(len(dif_vlaues_squared), size=len(dif_vlaues_squared), replace=True)
-            sample = dif_vlaues_squared[sample_indices]
-            bootstrap_rmse.append(np.sqrt(np.mean(sample)))
+# to save multiple calculations calculate the differences squared for each entry and store in the dataframe
+for i, label in enumerate(labels):
+    Combined_data["Diff_squared_GPP_" + label] = (Combined_data["GPP_" + label] - Combined_data["GPP"])**2
+    Combined_data["Diff_squared_LE_" + label] = (Combined_data["LE_" + label] - Combined_data["LE"])**2
 
-        le_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
+    Combined_data["Diff_squared_percentile_GPP_" + label] = ( 100*(Combined_data["GPP_" + label] - Combined_data["GPP"])
+                                                              / Combined_data["GPP"] )**2
+    Combined_data["Diff_squared_percentile_LE_" + label] =  ( 100*(Combined_data["LE_" + label] - Combined_data["LE"])
+                                                              / Combined_data["LE"] )**2
 
-        # Bootstrap RMSE for GPP
-        n_bootstrap = 1000
-        bootstrap_rmse = []
-        for _ in range(n_bootstrap):
-            sample_indices = np.random.choice(len(dif_vlaues_squared), size=len(dif_vlaues_squared), replace=True)
-            sample = dif_vlaues_squared[sample_indices]
-            bootstrap_rmse.append(np.sqrt(np.mean(sample)))
 
-        gpp_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
+def rmse_bootstrap(square_differences, n_resamples=1000, ci=0.95):
 
-        yearly_rmse.append({"year": year,
-                            "GPP_RMSE": gpp_rmse, "GPP_RMSE_error": gpp_rmse_error,
-                            "LE_RMSE": le_rmse, "LE_RMSE_error": le_rmse_error})
+    rmse = np.sqrt(np.mean(square_differences))
 
-    rmse_results_yearly.append({"label": labels[i], "yearly_rmse": yearly_rmse})
+    # Bootstrap the RMSE
+    samples = np.random.choice(square_differences.values, size=(n_resamples, len(square_differences)), replace=True)
+    rmse_samples = np.sqrt(np.mean(samples, axis=1))
 
-# Plot the RMSE results
+    lower_bound = np.percentile(rmse_samples, (1 - ci) / 2 * 100)
+    upper_bound = np.percentile(rmse_samples, (1 + ci) / 2 * 100)
+
+    return rmse, lower_bound, upper_bound
+
+# Calculate RMSE for each model
+for i, label in enumerate(labels):
+    rmse_gpp, lower_gpp, upper_gpp = rmse_bootstrap(Combined_data["Diff_squared_GPP_" + label],
+                                                    ci = confidence_interval,
+                                                    n_resamples=bootstrap_resamples)
+    rmse_le, lower_le, upper_le = rmse_bootstrap(Combined_data["Diff_squared_LE_" + label],
+                                                 ci = confidence_interval,
+                                                 n_resamples=bootstrap_resamples)
+
+    rmse_percentile_gpp, lower_percentile_gpp, upper_percentile_gpp = rmse_bootstrap(Combined_data["Diff_squared_percentile_GPP_" + label],
+                                                                                     ci= confidence_interval,
+                                                                                     n_resamples=bootstrap_resamples)
+    rmse_percentile_le, lower_percentile_le, upper_percentile_le = rmse_bootstrap(Combined_data["Diff_squared_percentile_LE_" + label],
+                                                                                  ci= confidence_interval,
+                                                                                  n_resamples=bootstrap_resamples)
+
+    print(f"Model: {label}")
+    print(f"  GPP RMSE: {rmse_gpp:.4f} gC m-2 s-1 ({confidence_interval*100}% CI: {lower_gpp:.4f} -> {upper_gpp:.4f})")
+    print(f"  LE RMSE: {rmse_le:.4f} W m-2 ({confidence_interval*100}% CI: {lower_le:.4f} -> {upper_le:.4f})")
+    print(f"  GPP Percentile RMSE: {rmse_percentile_gpp:.4f} ({confidence_interval*100}% CI: {lower_percentile_gpp:.4f} -> {upper_percentile_gpp:.4f})")
+    print(f"  LE Percentile RMSE: {rmse_percentile_le:.4f} ({confidence_interval*100}% CI: {lower_percentile_le:.4f} -> {upper_percentile_le:.4f})")
+
+    print("")
+
+# Plot yearly rmse for each model
+years = np.arange(2011, 2018)
+years_dt = pd.to_datetime([f"{year}-01-01" for year in years])
 fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
-for i in range(len(rmse_results_yearly)):
-    # Extract the yearly RMSE data
-    years = [entry["year"] for entry in rmse_results_yearly[i]["yearly_rmse"]]
-    years = pd.to_datetime(years, format='%Y')
-    gpp_rmses = [entry["GPP_RMSE"] for entry in rmse_results_yearly[i]["yearly_rmse"]]
-    gpp_rmses_errors = np.asarray([entry["GPP_RMSE_error"] for entry in rmse_results_yearly[i]["yearly_rmse"]]).T
-    le_rmses = [entry["LE_RMSE"] for entry in rmse_results_yearly[i]["yearly_rmse"]]
-    le_rmses_errors = np.asarray([entry["LE_RMSE_error"] for entry in rmse_results_yearly[i]["yearly_rmse"]]).T
 
-    axs[0].errorbar(years, gpp_rmses, yerr = gpp_rmses_errors, lolims = True, uplims = True,
-                    label=labels[i], color = data_colours[i])
-    axs[1].errorbar(years, le_rmses, lolims = True, uplims = True,
-                     yerr = le_rmses_errors, color = data_colours[i])
+for i, label in enumerate(labels):
+    yearly_rmse_gpp = []
+    yearly_rmse_gpp_lb = []
+    yearly_rmse_gpp_ub = []
 
-axs[0].set_ylabel("RMSE (GPP, gC m-2 s-1)")
-axs[0].legend()
-axs[1].set_ylabel("RMSE (LE, W m-2)")
-axs[1].set_xlabel("Year")
+    yearly_rmse_le = []
+    yearly_rmse_le_lb = []
+    yearly_rmse_le_ub = []
 
-plt.subplots_adjust(hspace=0)
+    for year in years:
+        yearly_data = Combined_data.sel(time=slice(f"{year}-01-01", f"{year}-12-31"))
+
+        rmse_gpp, rmse_gpp_lb, rmse_gpp_ub = rmse_bootstrap(yearly_data["Diff_squared_GPP_" + label],
+                                                            ci = confidence_interval,
+                                                            n_resamples=bootstrap_resamples)
+        rmse_le, rmse_le_lb, rmse_le_ub = rmse_bootstrap(yearly_data["Diff_squared_LE_" + label],
+                                                         ci = confidence_interval,
+                                                         n_resamples=bootstrap_resamples)
+
+        yearly_rmse_gpp.append(rmse_gpp)
+        yearly_rmse_gpp_lb.append(rmse_gpp_lb)
+        yearly_rmse_gpp_ub.append(rmse_gpp_ub)
+
+        yearly_rmse_le.append(rmse_le)
+        yearly_rmse_le_lb.append(rmse_le_lb)
+        yearly_rmse_le_ub.append(rmse_le_ub)
+
+    axs[0].errorbar(years_dt, yearly_rmse_gpp, yerr=[np.array(yearly_rmse_gpp)-np.array(yearly_rmse_gpp_lb),
+                                                  np.array(yearly_rmse_gpp_ub)-np.array(yearly_rmse_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+    axs[1].errorbar(years_dt, yearly_rmse_le, yerr=[np.array(yearly_rmse_le)-np.array(yearly_rmse_le_lb),
+                                                  np.array(yearly_rmse_le_ub)-np.array(yearly_rmse_le)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
+axs[1].set_xlabel('Year')
 
 plt.show()
 
-# -- calculate the monthly timeseries RMSE for GPP and LE --
-print("Calculating monthly RMSE for GPP and LE...")
-rmse_results_monthly = []
-for i in range(len(JULES_output_data)):
-    print("  Calculating RMSE for:", labels[i])
-    monthly_rmse = []
-    for year in range(2011, 2018):
-        for month in range(1, 13):
-            # Select the data for the current month
-            jules_month_data = JULES_output_data[i].sel(time=slice(f"{year}-{month:02d}", f"{year}-{month:02d}"))
-            obs_month_data = observation_data.sel(time=slice(jules_month_data.time.values[0], jules_month_data.time.values[-1]))
-
-            # Calculate RMSE for GPP
-            gpp_rmse = np.sqrt(np.mean((jules_month_data["GPP"].values - obs_month_data["GPP"].values) ** 2))
-
-            # Bootstrap RMSE for GPP
-            n_bootstrap = 1000
-            bootstrap_rmse = []
-            dif_values_squared = (jules_month_data["GPP"].values - obs_month_data["GPP"].values) ** 2
-            for _ in range(n_bootstrap):
-                sample_indices = np.random.choice(len(dif_values_squared), size=len(dif_values_squared), replace=True)
-                sample = dif_values_squared[sample_indices]
-                bootstrap_rmse.append(np.sqrt(np.mean(sample)))
-
-            gpp_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
-
-            # Calculate RMSE for LE
-            le_rmse = np.sqrt(np.mean((jules_month_data["LE"].values - obs_month_data["LE"].values) ** 2))
-
-            # Bootstrap RMSE for LE
-            bootstrap_rmse = []
-            dif_values_squared = (jules_month_data["LE"].values - obs_month_data["LE"].values) ** 2
-            for _ in range(n_bootstrap):
-                sample_indices = np.random.choice(len(dif_values_squared), size=len(dif_values_squared), replace=True)
-                sample = dif_values_squared[sample_indices]
-                bootstrap_rmse.append(np.sqrt(np.mean(sample)))
-
-            le_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
-
-            monthly_rmse.append({"year": year, "month": month,
-                                 "GPP_RMSE": gpp_rmse, "GPP_RMSE_error": gpp_rmse_error,
-                                 "LE_RMSE": le_rmse, "LE_RMSE_error": le_rmse_error})
-
-    rmse_results_monthly.append({"label": labels[i], "monthly_rmse": monthly_rmse})
-
-# Plot the RMSE results
-fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
-for i in range(len(rmse_results_monthly)):
-    # Extract the yearly RMSE data
-    years = [entry["year"] for entry in rmse_results_monthly[i]["monthly_rmse"]]
-    month = [entry["month"] for entry in rmse_results_monthly[i]["monthly_rmse"]]
-    dates = [f"{years[j]}-{month[j]:02d}" for j in range(len(years))]
-    dates = pd.to_datetime(dates)
-    gpp_rmses = [entry["GPP_RMSE"] for entry in rmse_results_monthly[i]["monthly_rmse"]]
-    gpp_rmses_errors = np.asarray([entry["GPP_RMSE_error"] for entry in rmse_results_monthly[i]["monthly_rmse"]]).T
-    le_rmses = [entry["LE_RMSE"] for entry in rmse_results_monthly[i]["monthly_rmse"]]
-    le_rmses_errors = np.asarray([entry["LE_RMSE_error"] for entry in rmse_results_monthly[i]["monthly_rmse"]]).T
-
-    axs[0].errorbar(dates, gpp_rmses, yerr=gpp_rmses_errors, lolims=True, uplims=True,
-                    label=labels[i], color=data_colours[i])
-    axs[1].errorbar(dates, le_rmses, lolims=True, uplims=True,
-                    yerr=le_rmses_errors, color=data_colours[i])
-
-axs[0].set_ylabel("RMSE (GPP, gC m-2 s-1)")
-axs[0].legend()
-axs[1].set_ylabel("RMSE (LE, W m-2)")
-axs[1].set_xlabel("Year")
-axs[1].legend()
-
-plt.subplots_adjust(hspace=0)
-
-plt.show()
-
-# Plot the RMSE for each month of the year combining all years
-print("Calculating monthly (climatology) RMSE for GPP and LE...")
-rmse_results_monthly_climatology = []
-for i in range(len(JULES_output_data)):
-    print("  Calculating RMSE for:", labels[i])
-    monthly_rmse = []
-    for month in range(1, 13):
-        # Select the data for the current month across all years
-        jules_month_data = JULES_output_data[i].sel(time=JULES_output_data[i].time.dt.month == month)
-        obs_month_data = observation_data.sel(time=observation_data.time.dt.month == month)
-
-        # Calculate RMSE for GPP
-        dif_values_squared = (jules_month_data["GPP"].values - obs_month_data["GPP"].values) ** 2
-        gpp_rmse = np.sqrt(np.mean(dif_values_squared))
-
-        # Bootstrap RMSE for GPP
-        n_bootstrap = 1000
-        bootstrap_rmse = []
-
-        for _ in range(n_bootstrap):
-            sample_indices = np.random.choice(len(dif_values_squared), size=len(dif_values_squared), replace=True)
-            sample = dif_values_squared[sample_indices]
-            bootstrap_rmse.append(np.sqrt(np.mean(sample)))
-
-        gpp_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
-
-        # Calculate RMSE for LE
-        le_rmse = np.sqrt(np.mean((jules_month_data["LE"].values -
-                                   obs_month_data["LE"].values[:len(jules_month_data["LE"].values)]) ** 2))
-
-        # Bootstrap RMSE for LE
-        bootstrap_rmse = []
-        dif_values_squared = (jules_month_data["LE"].values -
-                              obs_month_data["LE"].values[:len(jules_month_data["LE"].values)]) ** 2
-        for _ in range(n_bootstrap):
-            sample_indices = np.random.choice(len(dif_values_squared), size=len(dif_values_squared), replace=True)
-            sample = dif_values_squared[sample_indices]
-            bootstrap_rmse.append(np.sqrt(np.mean(sample)))
-
-        le_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
-
-        monthly_rmse.append({"month": month,
-                             "GPP_RMSE": gpp_rmse, "GPP_RMSE_error": gpp_rmse_error,
-                             "LE_RMSE": le_rmse, "LE_RMSE_error": le_rmse_error})
-
-    rmse_results_monthly_climatology.append({"label": labels[i], "monthly_rmse": monthly_rmse})
-# Plot the RMSE results
-fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
-
-months = np.datetime64('2000-01') + np.arange(12) * np.timedelta64(1, 'M')
-
-for i in range(len(rmse_results_monthly_climatology)):
-    # Extract the yearly RMSE data
-    gpp_rmses = [entry["GPP_RMSE"] for entry in rmse_results_monthly_climatology[i]["monthly_rmse"]]
-    gpp_rmses_errors = np.asarray([entry["GPP_RMSE_error"] for entry in rmse_results_monthly_climatology[i]["monthly_rmse"]]).T
-    le_rmses = [entry["LE_RMSE"] for entry in rmse_results_monthly_climatology[i]["monthly_rmse"]]
-    le_rmses_errors = np.asarray([entry["LE_RMSE_error"] for entry in rmse_results_monthly_climatology[i]["monthly_rmse"]]).T
-
-    axs[0].errorbar(months, gpp_rmses, yerr=gpp_rmses_errors, lolims=True, uplims=True,
-                    label=labels[i], color=data_colours[i])
-    axs[1].errorbar(months, le_rmses, lolims=True, uplims=True,
-                    yerr=le_rmses_errors, color=data_colours[i])
-
-axs[0].set_ylabel("RMSE (GPP, gC m-2 s-1)")
-axs[0].legend()
-axs[1].set_ylabel("RMSE (LE, W m-2)")
-axs[1].set_xlabel("Month")
-axs[1].set_xticks(months)
-axs[1].set_xticklabels([pd.to_datetime(m).strftime('%b') for m in months])
-plt.subplots_adjust(hspace=0)
-plt.show()
-
-# -- calcualte the half-hourly RMSE for GPP and LE combining all days --
-print("Calculating half-hourly RMSE for GPP and LE...")
-rmse_results_half_hourly = []
-for i in range(len(JULES_output_data)):
-    print("  Calculating RMSE for:", labels[i])
-
-    half_hourly_rmse = []
-    for half_hour in range(48):
-        # Select the data for the current half-hour across all days
-        jules_half_hour_data = JULES_output_data[i].sel(time=JULES_output_data[i].time.dt.hour * 2 + JULES_output_data[i].time.dt.minute // 30 == half_hour)
-        obs_half_hour_data = observation_data.sel(time=observation_data.time.dt.hour * 2 + observation_data.time.dt.minute // 30 == half_hour)
-
-        print(jules_half_hour_data)
-        print(obs_half_hour_data)
-
-        # Calculate RMSE for GPP
-        dif_values_squared = (jules_half_hour_data["GPP"].values
-                              - obs_half_hour_data["GPP"].values[:len(jules_half_hour_data["GPP"].values)]) ** 2
-        gpp_rmse = np.sqrt(np.mean(dif_values_squared))
-
-        # Bootstrap RMSE for GPP
-        n_bootstrap = 1000
-        bootstrap_rmse = []
-
-        for _ in range(n_bootstrap):
-            sample_indices = np.random.choice(len(dif_values_squared), size=len(dif_values_squared), replace=True)
-            sample = dif_values_squared[sample_indices]
-            bootstrap_rmse.append(np.sqrt(np.mean(sample)))
-
-        gpp_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
-
-        # Calculate RMSE for LE
-        le_rmse = np.sqrt(np.mean((jules_half_hour_data["LE"].values
-                                   - obs_half_hour_data["LE"].values[:len(jules_half_hour_data["LE"].values)]) ** 2))
-
-        # Bootstrap RMSE for LE
-        bootstrap_rmse = []
-        dif_values_squared = (jules_half_hour_data["LE"].values - obs_half_hour_data["LE"].values) ** 2
-        for _ in range(n_bootstrap):
-            sample_indices = np.random.choice(len(dif_values_squared), size=len(dif_values_squared), replace=True)
-            sample = dif_values_squared[sample_indices]
-            bootstrap_rmse.append(np.sqrt(np.mean(sample)))
-
-        le_rmse_error = [np.percentile(bootstrap_rmse, 16.0), np.percentile(bootstrap_rmse, 84.0)]
-
-        half_hourly_rmse.append({"half_hour": half_hour,
-                                 "GPP_RMSE": gpp_rmse, "GPP_RMSE_error": gpp_rmse_error,
-                                 "LE_RMSE": le_rmse, "LE_RMSE_error": le_rmse_error})
-
-    rmse_results_half_hourly.append({"label": labels[i], "half_hourly_rmse": half_hourly_rmse})
-
-
-# Plot the RMSE results
-fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
-for i in range(len(rmse_results_half_hourly)):
-    axs[0].errorbar(i, rmse_results_half_hourly[i]["GPP_RMSE"],
-                    yerr=np.asarray(rmse_results_half_hourly[i]["GPP_RMSE_error"]).reshape(2,1),
-                    lolims=True, uplims=True,
-                    label=rmse_results_half_hourly[i]["label"],
-                    color=data_colours[i],
-                    fmt='o')
-    axs[1].errorbar(i, rmse_results_half_hourly[i]["LE_RMSE"],
-                    yerr=np.asarray(rmse_results_half_hourly[i]["LE_RMSE_error"]).reshape(2,1),
-                    lolims=True, uplims=True,
-                    color=data_colours[i],
-                    fmt='o')
-
-axs[0].set_ylabel("RMSE (GPP, gC m-2 s-1)")
-axs[0].set_xticks(range(len(rmse_results_half_hourly)))
-axs[0].set_xticklabels([entry["label"] for entry in rmse_results_half_hourly])
-axs[0].legend()
-axs[1].set_ylabel("RMSE (LE, W m-2)")
-axs[1].set_xticks(range(len(rmse_results_half_hourly)))
-axs[1].set_xticklabels([entry["label"] for entry in rmse_results_half_hourly])
-axs[1].set_xlabel("Model Run")
-plt.subplots_adjust(hspace=0)
-plt.show()
