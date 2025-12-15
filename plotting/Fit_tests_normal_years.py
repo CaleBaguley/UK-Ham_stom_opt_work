@@ -1,9 +1,7 @@
 from copy import deepcopy
-from pickletools import read_stringnl_noescape
 
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.stats import bootstrap
 from xarray import open_dataset
 import pandas as pd
 import xarray as xr
@@ -92,6 +90,16 @@ Combined_data = Combined_data.sel(time=slice("2011-01-01", "2017-12-31"))
 # Drop any rows with NaN values
 Combined_data = Combined_data.dropna(dim="time", how="any")
 
+# -- Create mean GPP and LE model --
+# If we just used th mean GPP and LE from the observations as a model
+# what is the RMSE?
+
+Combined_data["GPP_Mean_Model"] = Combined_data["GPP"].mean(dim="time")
+Combined_data["LE_Mean_Model"] = Combined_data["LE"].mean(dim="time")
+
+labels.append("Mean_Model")
+data_colours.append("grey")
+
 # -- Calculate RMSE with bootstrap confidence intervals --
 
 # to save multiple calculations calculate the differences squared for each entry and store in the dataframe
@@ -143,6 +151,8 @@ for i, label in enumerate(labels):
     print("")
 
 # Plot yearly rmse for each model
+print("Plotting yearly RMSE...")
+
 years = np.arange(2011, 2018)
 years_dt = pd.to_datetime([f"{year}-01-01" for year in years])
 fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
@@ -184,7 +194,163 @@ for i, label in enumerate(labels):
 plt.subplots_adjust(hspace=0.0)
 axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
 axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
-axs[1].set_xlabel('Year')
+axs[1].set_xlabel('')
 
-plt.show()
+plt.savefig("plots/Yearly_RMSE_normal_years.png")
+plt.close()
 
+# -- Plot RMSE timeries per month --
+print("Plotting monthly RMSE time series monthly...")
+
+sample_periods_dt = pd.date_range(start="2011-01-01", end="2017-12-31", freq='MS')
+
+fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+for i, label in enumerate(labels):
+    monthly_rmse_gpp = []
+    monthly_rmse_gpp_lb = []
+    monthly_rmse_gpp_ub = []
+
+    monthly_rmse_le = []
+    monthly_rmse_le_lb = []
+    monthly_rmse_le_ub = []
+
+    for j in range(len(sample_periods_dt)):
+        monthly_data = Combined_data.sel(time=slice(sample_periods_dt[j],
+                                                    sample_periods_dt[j] + pd.DateOffset(months=1) - pd.DateOffset(days=1)
+                                                    )
+                                         )
+
+        rmse_gpp, rmse_gpp_lb, rmse_gpp_ub = rmse_bootstrap(monthly_data["Diff_squared_GPP_" + label],
+                                                            ci = confidence_interval,
+                                                            n_resamples=bootstrap_resamples)
+        rmse_le, rmse_le_lb, rmse_le_ub = rmse_bootstrap(monthly_data["Diff_squared_LE_" + label],
+                                                         ci = confidence_interval,
+                                                         n_resamples=bootstrap_resamples)
+
+        monthly_rmse_gpp.append(rmse_gpp)
+        monthly_rmse_gpp_lb.append(rmse_gpp_lb)
+        monthly_rmse_gpp_ub.append(rmse_gpp_ub)
+
+        monthly_rmse_le.append(rmse_le)
+        monthly_rmse_le_lb.append(rmse_le_lb)
+        monthly_rmse_le_ub.append(rmse_le_ub)
+
+    axs[0].errorbar(sample_periods_dt, monthly_rmse_gpp, yerr=[np.array(monthly_rmse_gpp)-np.array(monthly_rmse_gpp_lb),
+                                                  np.array(monthly_rmse_gpp_ub)-np.array(monthly_rmse_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+    axs[1].errorbar(sample_periods_dt, monthly_rmse_le, yerr=[np.array(monthly_rmse_le)-np.array(monthly_rmse_le_lb),
+                                                  np.array(monthly_rmse_le_ub)-np.array(monthly_rmse_le)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
+axs[1].set_xlabel('')
+
+plt.savefig("plots/Monthly_RMSE_time_series_normal_years.png")
+plt.close()
+
+# -- Plot monthly RMSE for each model --
+print("Plotting monthly RMSE...")
+
+months = np.arange(1, 13)
+fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+for i, label in enumerate(labels):
+    monthly_rmse_gpp = []
+    monthly_rmse_gpp_lb = []
+    monthly_rmse_gpp_ub = []
+
+    monthly_rmse_le = []
+    monthly_rmse_le_lb = []
+    monthly_rmse_le_ub = []
+
+    for month in months:
+        monthly_data = Combined_data.sel(time=Combined_data['time.month'] == month)
+
+        rmse_gpp, rmse_gpp_lb, rmse_gpp_ub = rmse_bootstrap(monthly_data["Diff_squared_GPP_" + label],
+                                                            ci = confidence_interval,
+                                                            n_resamples=bootstrap_resamples)
+        rmse_le, rmse_le_lb, rmse_le_ub = rmse_bootstrap(monthly_data["Diff_squared_LE_" + label],
+                                                         ci = confidence_interval,
+                                                         n_resamples=bootstrap_resamples)
+
+        monthly_rmse_gpp.append(rmse_gpp)
+        monthly_rmse_gpp_lb.append(rmse_gpp_lb)
+        monthly_rmse_gpp_ub.append(rmse_gpp_ub)
+
+        monthly_rmse_le.append(rmse_le)
+        monthly_rmse_le_lb.append(rmse_le_lb)
+        monthly_rmse_le_ub.append(rmse_le_ub)
+
+    axs[0].errorbar(months, monthly_rmse_gpp, yerr=[np.array(monthly_rmse_gpp)-np.array(monthly_rmse_gpp_lb),
+                                                  np.array(monthly_rmse_gpp_ub)-np.array(monthly_rmse_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+    axs[1].errorbar(months, monthly_rmse_le, yerr=[np.array(monthly_rmse_le)-np.array(monthly_rmse_le_lb),
+                                                  np.array(monthly_rmse_le_ub)-np.array(monthly_rmse_le)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
+axs[1].set_xlabel('Month')
+axs[1].set_xticks(months)
+axs[1].set_xticklabels(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
+
+plt.savefig("plots/Monthly_RMSE_normal_years.png")
+plt.close()
+
+# -- Plot half hourly RMSE for each model --
+print("Plotting half-hourly RMSE...")
+
+half_hourly_times = pd.date_range(start="2000-01-01", end="2000-01-02", freq='30min')[:-1]
+time_steps = np.arange(0, 48)
+fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+for i, label in enumerate(labels):
+    half_hourly_rmse_gpp = []
+    half_hourly_rmse_gpp_lb = []
+    half_hourly_rmse_gpp_ub = []
+
+    half_hourly_rmse_le = []
+    half_hourly_rmse_le_lb = []
+    half_hourly_rmse_le_ub = []
+
+    for time in half_hourly_times:
+        half_hourly_data = Combined_data.sel(time=(Combined_data['time.hour'] == time.hour) &
+                                            (Combined_data['time.minute'] == time.minute))
+
+        rmse_gpp, rmse_gpp_lb, rmse_gpp_ub = rmse_bootstrap(half_hourly_data["Diff_squared_GPP_" + label],
+                                                            ci = confidence_interval,
+                                                            n_resamples=bootstrap_resamples)
+        rmse_le, rmse_le_lb, rmse_le_ub = rmse_bootstrap(half_hourly_data["Diff_squared_LE_" + label],
+                                                         ci = confidence_interval,
+                                                         n_resamples=bootstrap_resamples)
+
+        half_hourly_rmse_gpp.append(rmse_gpp)
+        half_hourly_rmse_gpp_lb.append(rmse_gpp_lb)
+        half_hourly_rmse_gpp_ub.append(rmse_gpp_ub)
+
+        half_hourly_rmse_le.append(rmse_le)
+        half_hourly_rmse_le_lb.append(rmse_le_lb)
+        half_hourly_rmse_le_ub.append(rmse_le_ub)
+
+    axs[0].errorbar(time_steps, half_hourly_rmse_gpp, yerr=[np.array(half_hourly_rmse_gpp)-np.array(half_hourly_rmse_gpp_lb),
+                                                  np.array(half_hourly_rmse_gpp_ub)-np.array(half_hourly_rmse_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+    axs[1].errorbar(time_steps, half_hourly_rmse_le, yerr=[np.array(half_hourly_rmse_le)-np.array(half_hourly_rmse_le_lb),
+                                                  np.array(half_hourly_rmse_le_ub)-np.array(half_hourly_rmse_le)],
+                    label=label, color=data_colours[i], capsize=5, marker='o')
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
+axs[1].set_xlabel('Time of day')
+
+# Add tick every hour
+axs[1].set_xticks(np.arange(0, 48, 2))
+axs[1].set_xticklabels([f"{int(tick/2):02d}:{(tick%2)*30:02d}" for tick in np.arange(0, 48, 2)], rotation=45)
+
+plt.savefig("plots/Half_hourly_RMSE_normal_years.png")
+plt.close()
