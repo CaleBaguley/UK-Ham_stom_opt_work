@@ -84,6 +84,6 @@ P50_io = 5*-2.83e6,
 P88_io = 5*-3.41e6,
 leaf_crit_io = 5*0.1,
 ximpair_leaf_weight_io = 5*0.5,
-ximpair_new_kmax_weight_io = 5*0.001,
+ximpair_new_kmax_weight_io = 5*0.05,
 ximpair_threshold_fraction_io = 5*0.06
 /
