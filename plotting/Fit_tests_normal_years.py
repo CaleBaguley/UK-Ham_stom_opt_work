@@ -20,6 +20,8 @@ from input_handeling import run_input_handeling
 confidence_interval = 0.64
 bootstrap_resamples = 1000
 
+use_mean_model = False
+
 # -- Source files --
 observation_file_normal_years = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.csv"
 
@@ -34,6 +36,10 @@ observation_data = pd.read_csv(observation_file_normal_years)
 
 observation_data = observation_data.rename(columns={"time": "DateTime"})
 
+# Drop rows where GPP_fill_flag and or LE_fill_flag are True
+observation_data = observation_data[(observation_data["GPP_fill_flag"] == False) &
+                                    (observation_data["LE_fill_flag"] == False)]
+
 # Reduce to key observation data
 observation_data = observation_data[["DateTime", "GPP", "LE" ]]
 
@@ -47,8 +53,8 @@ observation_data = observation_data.drop(columns=["DateTime"])
 # Convert to xarray
 observation_data = observation_data.to_xarray()
 
-# Convert GPP units to umol m-2 s-1 to gC m-2 s-1
-observation_data["GPP"] = observation_data["GPP"] * 1e-6 * 12.01
+# Convert GPP units umol m-2 s-1 to gC m-2 30min-1
+observation_data["GPP"] = observation_data["GPP"] * 1e-6 * 12.01 * 60 * 30
 
 # -- Load the JULES output files --
 print("Loading JULES output data...")
@@ -70,8 +76,8 @@ for i, file in enumerate(JULES_output_files):
     # rename Qle to LE for consistency with observation data
     current_array = current_array.rename({"Qle": "LE"})
 
-    # Convert GPP units to kgC m-2 s-1 to gC m-2 s-1
-    current_array["GPP"] = current_array["GPP"] * 1000
+    # Convert GPP units to kgC m-2 s-1 to gC m-2 30min-1
+    current_array["GPP"] = current_array["GPP"] * 1000 * 60 * 30
 
     # Change the column names to include the label
     current_array = current_array.rename({"GPP": "GPP_" + labels[i],
@@ -94,11 +100,15 @@ Combined_data = Combined_data.dropna(dim="time", how="any")
 # If we just used th mean GPP and LE from the observations as a model
 # what is the RMSE?
 
-Combined_data["GPP_Mean_Model"] = Combined_data["GPP"].mean(dim="time")
-Combined_data["LE_Mean_Model"] = Combined_data["LE"].mean(dim="time")
+if use_mean_model:
+    Combined_data["GPP_Mean_Model"] = Combined_data["GPP"].mean(dim="time")
+    Combined_data["LE_Mean_Model"] = Combined_data["LE"].mean(dim="time")
 
-labels.append("Mean_Model")
-data_colours.append("grey")
+    labels.append("Mean_Model")
+    data_colours.append("grey")
+
+for i in range(len(labels)):
+    print(f"Label {i}: {labels[i]}, Colour: {data_colours[i]}")
 
 # -- Calculate RMSE with bootstrap confidence intervals --
 
@@ -107,13 +117,10 @@ for i, label in enumerate(labels):
     Combined_data["Diff_squared_GPP_" + label] = (Combined_data["GPP_" + label] - Combined_data["GPP"])**2
     Combined_data["Diff_squared_LE_" + label] = (Combined_data["LE_" + label] - Combined_data["LE"])**2
 
-    Combined_data["Diff_squared_percentile_GPP_" + label] = ( 100*(Combined_data["GPP_" + label] - Combined_data["GPP"])
-                                                              / Combined_data["GPP"] )**2
-    Combined_data["Diff_squared_percentile_LE_" + label] =  ( 100*(Combined_data["LE_" + label] - Combined_data["LE"])
-                                                              / Combined_data["LE"] )**2
-
-
 def rmse_bootstrap(square_differences, n_resamples=1000, ci=0.95):
+
+    if(len(square_differences) == 0):
+        return np.nan, np.nan, np.nan
 
     rmse = np.sqrt(np.mean(square_differences))
 
@@ -126,7 +133,44 @@ def rmse_bootstrap(square_differences, n_resamples=1000, ci=0.95):
 
     return rmse, lower_bound, upper_bound
 
-# Calculate RMSE for each model
+# -- Calculate R squared with bootstrap confidence intervals --
+
+def r_squared_bootstrap(observed, predicted, squared_differences = None, n_resamples=1000, ci=0.95):
+
+    if(len(observed) == 0):
+        return np.nan, np.nan, np.nan
+
+    if(squared_differences is None):
+        squared_differences = (predicted - observed)**2
+
+    ss_res = np.sum(squared_differences.values)
+    ss_tot = np.sum((observed.values - np.mean(observed.values))**2)
+
+    r_squared = 1 - (ss_res / (ss_tot + 1e-10))
+
+    # Bootstrap the R-squared
+    samples_indices = np.random.randint(0, len(observed), size=(n_resamples, len(observed)))
+    r_squared_samples = []
+    for i in range(n_resamples):
+        sample_observed = observed.values[samples_indices[i]]
+        sample_squared_differences = squared_differences.values[samples_indices[i]]
+
+        ss_res_sample = np.sum(sample_squared_differences)
+        ss_tot_sample = np.sum((sample_observed - np.mean(sample_observed))**2)
+
+        r_squared_sample = 1 - (ss_res_sample / (ss_tot_sample + 1e-10))
+        r_squared_samples.append(r_squared_sample)
+
+    lower_bound = np.percentile(r_squared_samples, (0.5 - ci/2)*100)
+    upper_bound = np.percentile(r_squared_samples, (0.5 + ci/2)*100)
+
+    # limit bounds such that lower_bound <= r_squared <= upper_bound
+    lower_bound = min(lower_bound, r_squared)
+    upper_bound = max(upper_bound, r_squared)
+
+    return r_squared, lower_bound, upper_bound
+
+# Calculate RMSE and R squared for each model
 for i, label in enumerate(labels):
     rmse_gpp, lower_gpp, upper_gpp = rmse_bootstrap(Combined_data["Diff_squared_GPP_" + label],
                                                     ci = confidence_interval,
@@ -135,19 +179,29 @@ for i, label in enumerate(labels):
                                                  ci = confidence_interval,
                                                  n_resamples=bootstrap_resamples)
 
-    rmse_percentile_gpp, lower_percentile_gpp, upper_percentile_gpp = rmse_bootstrap(Combined_data["Diff_squared_percentile_GPP_" + label],
-                                                                                     ci= confidence_interval,
-                                                                                     n_resamples=bootstrap_resamples)
-    rmse_percentile_le, lower_percentile_le, upper_percentile_le = rmse_bootstrap(Combined_data["Diff_squared_percentile_LE_" + label],
-                                                                                  ci= confidence_interval,
-                                                                                  n_resamples=bootstrap_resamples)
+    r_squared_gpp, r2_lower_gpp, r2_upper_gpp = r_squared_bootstrap(Combined_data["GPP"],
+                                                                    Combined_data["GPP_" + label],
+                                                                    Combined_data["Diff_squared_GPP_" + label],
+                                                                    ci = confidence_interval,
+                                                                    n_resamples=bootstrap_resamples)
+    r_squared_le, r2_lower_le, r2_upper_le = r_squared_bootstrap(Combined_data["LE"],
+                                                                Combined_data["LE_" + label],
+                                                                Combined_data["Diff_squared_LE_" + label],
+                                                                ci = confidence_interval,
+                                                                n_resamples=bootstrap_resamples)
 
     print(f"Model: {label}")
-    print(f"  GPP RMSE: {rmse_gpp:.4f} gC m-2 s-1 ({confidence_interval*100}% CI: {lower_gpp:.4f} -> {upper_gpp:.4f})")
-    print(f"  LE RMSE: {rmse_le:.4f} W m-2 ({confidence_interval*100}% CI: {lower_le:.4f} -> {upper_le:.4f})")
-    print(f"  GPP Percentile RMSE: {rmse_percentile_gpp:.4f} ({confidence_interval*100}% CI: {lower_percentile_gpp:.4f} -> {upper_percentile_gpp:.4f})")
-    print(f"  LE Percentile RMSE: {rmse_percentile_le:.4f} ({confidence_interval*100}% CI: {lower_percentile_le:.4f} -> {upper_percentile_le:.4f})")
+    print(" GPP per year:")
+    print(f"  Mean Observed GPP: {Combined_data['GPP'].mean().item():.4f} gC m-2 30min-1")
+    print(f"  Mean Modeled GPP: {Combined_data['GPP_' + label].mean().item():.4f} gC m-2 30min-1")
 
+    print(" RMSE Results:")
+    print(f"  GPP RMSE: {rmse_gpp:.4f} gC m-2 30min-1 ({confidence_interval*100}% CI: {lower_gpp:.4f} -> {upper_gpp:.4f})")
+    print(f"  LE RMSE: {rmse_le:.4f} W m-2 ({confidence_interval*100}% CI: {lower_le:.4f} -> {upper_le:.4f})")
+
+    print(f" R-squared Results:")
+    print(f"  GPP R-squared: {r_squared_gpp:.4f} ({confidence_interval*100}% CI: {r2_lower_gpp:.4f} -> {r2_upper_gpp:.4f})")
+    print(f"  LE R-squared: {r_squared_le:.4f} ({confidence_interval*100}% CI: {r2_lower_le:.4f} -> {r2_upper_le:.4f})")
     print("")
 
 # Plot yearly rmse for each model
@@ -165,6 +219,8 @@ for i, label in enumerate(labels):
     yearly_rmse_le = []
     yearly_rmse_le_lb = []
     yearly_rmse_le_ub = []
+
+    print(f"{label} GPP:")
 
     for year in years:
         yearly_data = Combined_data.sel(time=slice(f"{year}-01-01", f"{year}-12-31"))
@@ -184,22 +240,85 @@ for i, label in enumerate(labels):
         yearly_rmse_le_lb.append(rmse_le_lb)
         yearly_rmse_le_ub.append(rmse_le_ub)
 
+        print(f" {year}: {yearly_data['GPP'].mean().item():.4f} gC m-2 30min-1")
+
     axs[0].errorbar(years_dt, yearly_rmse_gpp, yerr=[np.array(yearly_rmse_gpp)-np.array(yearly_rmse_gpp_lb),
                                                   np.array(yearly_rmse_gpp_ub)-np.array(yearly_rmse_gpp)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
     axs[1].errorbar(years_dt, yearly_rmse_le, yerr=[np.array(yearly_rmse_le)-np.array(yearly_rmse_le_lb),
                                                   np.array(yearly_rmse_le_ub)-np.array(yearly_rmse_le)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
 
 plt.subplots_adjust(hspace=0.0)
-axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ 30min$^{-1}$)')
 axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
 axs[1].set_xlabel('')
 
-plt.savefig("plots/Yearly_RMSE_normal_years.png")
+plt.savefig("plots/fits_test/Yearly_RMSE_normal_years.png")
 plt.close()
 
-# -- Plot RMSE timeries per month --
+# -- Plot yearly R squared for each model --
+print("Plotting yearly R-squared...")
+fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+for i, label in enumerate(labels):  # Exclude Mean_Model for R-squared plot
+
+    print(f"Processing label: {label}")
+
+    yearly_r_squared_gpp = []
+    yearly_r_squared_gpp_lb = []
+    yearly_r_squared_gpp_ub = []
+
+    yearly_r_squared_le = []
+    yearly_r_squared_le_lb = []
+    yearly_r_squared_le_ub = []
+
+    for year in years:
+        yearly_data = Combined_data.sel(time=slice(f"{year}-01-01", f"{year}-12-31"))
+
+        r_squared_gpp, r_squared_gpp_lb, r_squared_gpp_ub = r_squared_bootstrap(yearly_data["GPP"],
+                                                                                yearly_data["GPP_" + label],
+                                                                                yearly_data["Diff_squared_GPP_" + label],
+                                                                                ci = confidence_interval,
+                                                                                n_resamples=bootstrap_resamples)
+        r_squared_le, r_squared_le_lb, r_squared_le_ub = r_squared_bootstrap(yearly_data["LE"],
+                                                                            yearly_data["LE_" + label],
+                                                                            yearly_data["Diff_squared_LE_" + label],
+                                                                            ci = confidence_interval,
+                                                                            n_resamples=bootstrap_resamples)
+
+        yearly_r_squared_gpp.append(r_squared_gpp)
+        yearly_r_squared_gpp_lb.append(r_squared_gpp_lb)
+        yearly_r_squared_gpp_ub.append(r_squared_gpp_ub)
+
+        yearly_r_squared_le.append(r_squared_le)
+        yearly_r_squared_le_lb.append(r_squared_le_lb)
+        yearly_r_squared_le_ub.append(r_squared_le_ub)
+
+    """print(yearly_r_squared_gpp)
+    print(yearly_r_squared_gpp_lb)
+    print(yearly_r_squared_gpp_ub)
+    print(np.array(yearly_r_squared_gpp)-np.array(yearly_r_squared_gpp_lb))
+    print(np.array(yearly_r_squared_gpp_ub)- np.array(yearly_r_squared_gpp))"""
+
+    axs[0].errorbar(years_dt,
+                    yearly_r_squared_gpp,
+                    yerr=[np.array(yearly_r_squared_gpp)    - np.array(yearly_r_squared_gpp_lb),
+                          np.array(yearly_r_squared_gpp_ub) - np.array(yearly_r_squared_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+    axs[1].errorbar(years_dt, yearly_r_squared_le, yerr=[np.array(yearly_r_squared_le)-np.array(yearly_r_squared_le_lb),
+                                                  np.array(yearly_r_squared_le_ub)-np.array(yearly_r_squared_le)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP R-squared')
+axs[1].set_ylabel('LE R-squared')
+axs[1].set_xlabel('')
+
+plt.savefig("plots/fits_test/Yearly_R_squared_normal_years.png")
+plt.close()
+
+# -- Plot RMSE time series per month --
 print("Plotting monthly RMSE time series monthly...")
 
 sample_periods_dt = pd.date_range(start="2011-01-01", end="2017-12-31", freq='MS')
@@ -238,17 +357,77 @@ for i, label in enumerate(labels):
 
     axs[0].errorbar(sample_periods_dt, monthly_rmse_gpp, yerr=[np.array(monthly_rmse_gpp)-np.array(monthly_rmse_gpp_lb),
                                                   np.array(monthly_rmse_gpp_ub)-np.array(monthly_rmse_gpp)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
     axs[1].errorbar(sample_periods_dt, monthly_rmse_le, yerr=[np.array(monthly_rmse_le)-np.array(monthly_rmse_le_lb),
                                                   np.array(monthly_rmse_le_ub)-np.array(monthly_rmse_le)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
 
 plt.subplots_adjust(hspace=0.0)
-axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ 30min$^{-1}$)')
 axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
 axs[1].set_xlabel('')
 
-plt.savefig("plots/Monthly_RMSE_time_series_normal_years.png")
+plt.savefig("plots/fits_test/Monthly_RMSE_time_series_normal_years.png")
+plt.close()
+
+# -- Plot R squared time series per month --
+print("Plotting monthly R-squared time series monthly...")
+
+fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+for i, label in enumerate(labels):  # Exclude Mean_Model for R-squared plot
+    monthly_r_squared_gpp = []
+    monthly_r_squared_gpp_lb = []
+    monthly_r_squared_gpp_ub = []
+
+    monthly_r_squared_le = []
+    monthly_r_squared_le_lb = []
+    monthly_r_squared_le_ub = []
+
+    for j in range(len(sample_periods_dt)):
+        monthly_data = Combined_data.sel(time=slice(sample_periods_dt[j],
+                                                    sample_periods_dt[j] + pd.DateOffset(months=1) - pd.DateOffset(days=1)
+                                                    )
+                                         )
+
+        r_squared_gpp, r_squared_gpp_lb, r_squared_gpp_ub = r_squared_bootstrap(monthly_data["GPP"],
+                                                                                monthly_data["GPP_" + label],
+                                                                                monthly_data["Diff_squared_GPP_" + label],
+                                                                                ci = confidence_interval,
+                                                                                n_resamples=bootstrap_resamples)
+        r_squared_le, r_squared_le_lb, r_squared_le_ub = r_squared_bootstrap(monthly_data["LE"],
+                                                                            monthly_data["LE_" + label],
+                                                                            monthly_data["Diff_squared_LE_" + label],
+                                                                            ci = confidence_interval,
+                                                                            n_resamples=bootstrap_resamples)
+
+        monthly_r_squared_gpp.append(r_squared_gpp)
+        monthly_r_squared_gpp_lb.append(r_squared_gpp_lb)
+        monthly_r_squared_gpp_ub.append(r_squared_gpp_ub)
+
+        monthly_r_squared_le.append(r_squared_le)
+        monthly_r_squared_le_lb.append(r_squared_le_lb)
+        monthly_r_squared_le_ub.append(r_squared_le_ub)
+
+    axs[0].errorbar(sample_periods_dt,
+                    monthly_r_squared_gpp,
+                    yerr=[np.array(monthly_r_squared_gpp)    - np.array(monthly_r_squared_gpp_lb),
+                          np.array(monthly_r_squared_gpp_ub) - np.array(monthly_r_squared_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+    axs[1].errorbar(sample_periods_dt, monthly_r_squared_le, yerr=[np.array(monthly_r_squared_le)-np.array(monthly_r_squared_le_lb),
+                                                  np.array(monthly_r_squared_le_ub)-np.array(monthly_r_squared_le)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP R-squared')
+axs[1].set_ylabel('LE R-squared')
+axs[1].set_xlabel('')
+
+# Set y limits for better visibility
+axs[0].set_ylim(-50, 1)
+axs[1].set_ylim(-15, 1)
+
+plt.savefig("plots/fits_test/Monthly_R_squared_time_series_normal_years.png")
 plt.close()
 
 # -- Plot monthly RMSE for each model --
@@ -286,19 +465,74 @@ for i, label in enumerate(labels):
 
     axs[0].errorbar(months, monthly_rmse_gpp, yerr=[np.array(monthly_rmse_gpp)-np.array(monthly_rmse_gpp_lb),
                                                   np.array(monthly_rmse_gpp_ub)-np.array(monthly_rmse_gpp)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
     axs[1].errorbar(months, monthly_rmse_le, yerr=[np.array(monthly_rmse_le)-np.array(monthly_rmse_le_lb),
                                                   np.array(monthly_rmse_le_ub)-np.array(monthly_rmse_le)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
 
 plt.subplots_adjust(hspace=0.0)
-axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ 30min$^{-1}$)')
 axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
 axs[1].set_xlabel('Month')
 axs[1].set_xticks(months)
 axs[1].set_xticklabels(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
 
-plt.savefig("plots/Monthly_RMSE_normal_years.png")
+plt.savefig("plots/fits_test/Monthly_RMSE_normal_years.png")
+plt.close()
+
+# -- Plot monthly R squared for each model --
+print("Plotting monthly R-squared...")
+
+fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+for i, label in enumerate(labels):  # Exclude Mean_Model for R-squared plot
+    monthly_r_squared_gpp = []
+    monthly_r_squared_gpp_lb = []
+    monthly_r_squared_gpp_ub = []
+
+    monthly_r_squared_le = []
+    monthly_r_squared_le_lb = []
+    monthly_r_squared_le_ub = []
+
+    for month in months:
+        monthly_data = Combined_data.sel(time=Combined_data['time.month'] == month)
+
+        r_squared_gpp, r_squared_gpp_lb, r_squared_gpp_ub = r_squared_bootstrap(monthly_data["GPP"],
+                                                                                monthly_data["GPP_" + label],
+                                                                                monthly_data["Diff_squared_GPP_" + label],
+                                                                                ci = confidence_interval,
+                                                                                n_resamples=bootstrap_resamples)
+        r_squared_le, r_squared_le_lb, r_squared_le_ub = r_squared_bootstrap(monthly_data["LE"],
+                                                                            monthly_data["LE_" + label],
+                                                                            monthly_data["Diff_squared_LE_" + label],
+                                                                            ci = confidence_interval,
+                                                                            n_resamples=bootstrap_resamples)
+
+        monthly_r_squared_gpp.append(r_squared_gpp)
+        monthly_r_squared_gpp_lb.append(r_squared_gpp_lb)
+        monthly_r_squared_gpp_ub.append(r_squared_gpp_ub)
+
+        monthly_r_squared_le.append(r_squared_le)
+        monthly_r_squared_le_lb.append(r_squared_le_lb)
+        monthly_r_squared_le_ub.append(r_squared_le_ub)
+
+    axs[0].errorbar(months,
+                    monthly_r_squared_gpp,
+                    yerr=[np.array(monthly_r_squared_gpp)    - np.array(monthly_r_squared_gpp_lb),
+                          np.array(monthly_r_squared_gpp_ub) - np.array(monthly_r_squared_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+    axs[1].errorbar(months, monthly_r_squared_le, yerr=[np.array(monthly_r_squared_le)-np.array(monthly_r_squared_le_lb),
+                                                  np.array(monthly_r_squared_le_ub)-np.array(monthly_r_squared_le)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP R-squared')
+axs[1].set_ylabel('LE R-squared')
+axs[1].set_xlabel('Month')
+axs[1].set_xticks(months)
+axs[1].set_xticklabels(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
+
+plt.savefig("plots/fits_test/Monthly_R_squared_normal_years.png")
 plt.close()
 
 # -- Plot half hourly RMSE for each model --
@@ -338,13 +572,13 @@ for i, label in enumerate(labels):
 
     axs[0].errorbar(time_steps, half_hourly_rmse_gpp, yerr=[np.array(half_hourly_rmse_gpp)-np.array(half_hourly_rmse_gpp_lb),
                                                   np.array(half_hourly_rmse_gpp_ub)-np.array(half_hourly_rmse_gpp)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
     axs[1].errorbar(time_steps, half_hourly_rmse_le, yerr=[np.array(half_hourly_rmse_le)-np.array(half_hourly_rmse_le_lb),
                                                   np.array(half_hourly_rmse_le_ub)-np.array(half_hourly_rmse_le)],
-                    label=label, color=data_colours[i], capsize=5, marker='o')
+                    label=label, color=data_colours[i], capsize=5, marker=None)
 
 plt.subplots_adjust(hspace=0.0)
-axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ s$^{-1}$)')
+axs[0].set_ylabel('GPP RMSE (gC m$^{-2}$ 30min$^{-1}$)')
 axs[1].set_ylabel('LE RMSE (W m$^{-2}$)')
 axs[1].set_xlabel('Time of day')
 
@@ -352,5 +586,92 @@ axs[1].set_xlabel('Time of day')
 axs[1].set_xticks(np.arange(0, 48, 2))
 axs[1].set_xticklabels([f"{int(tick/2):02d}:{(tick%2)*30:02d}" for tick in np.arange(0, 48, 2)], rotation=45)
 
-plt.savefig("plots/Half_hourly_RMSE_normal_years.png")
+plt.savefig("plots/fits_test/Half_hourly_RMSE_normal_years.png")
 plt.close()
+
+# -- Plot half hourly R squared for each model --
+print("Plotting half-hourly R-squared...")
+
+fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+for i, label in enumerate(labels):  # Exclude Mean_Model for R-squared plot
+    half_hourly_r_squared_gpp = []
+    half_hourly_r_squared_gpp_lb = []
+    half_hourly_r_squared_gpp_ub = []
+
+    half_hourly_r_squared_le = []
+    half_hourly_r_squared_le_lb = []
+    half_hourly_r_squared_le_ub = []
+
+    for time in half_hourly_times:
+        half_hourly_data = Combined_data.sel(time=(Combined_data['time.hour'] == time.hour) &
+                                            (Combined_data['time.minute'] == time.minute))
+
+        r_squared_gpp, r_squared_gpp_lb, r_squared_gpp_ub = r_squared_bootstrap(half_hourly_data["GPP"],
+                                                                                half_hourly_data["GPP_" + label],
+                                                                                half_hourly_data["Diff_squared_GPP_" + label],
+                                                                                ci = confidence_interval,
+                                                                                n_resamples=bootstrap_resamples)
+        r_squared_le, r_squared_le_lb, r_squared_le_ub = r_squared_bootstrap(half_hourly_data["LE"],
+                                                                            half_hourly_data["LE_" + label],
+                                                                            half_hourly_data["Diff_squared_LE_" + label],
+                                                                            ci = confidence_interval,
+                                                                            n_resamples=bootstrap_resamples)
+
+        half_hourly_r_squared_gpp.append(r_squared_gpp)
+        half_hourly_r_squared_gpp_lb.append(r_squared_gpp_lb)
+        half_hourly_r_squared_gpp_ub.append(r_squared_gpp_ub)
+
+        half_hourly_r_squared_le.append(r_squared_le)
+        half_hourly_r_squared_le_lb.append(r_squared_le_lb)
+        half_hourly_r_squared_le_ub.append(r_squared_le_ub)
+
+    axs[0].errorbar(time_steps,
+                    half_hourly_r_squared_gpp,
+                    yerr=[np.array(half_hourly_r_squared_gpp)    - np.array(half_hourly_r_squared_gpp_lb),
+                          np.array(half_hourly_r_squared_gpp_ub) - np.array(half_hourly_r_squared_gpp)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+    axs[1].errorbar(time_steps, half_hourly_r_squared_le, yerr=[np.array(half_hourly_r_squared_le)-np.array(half_hourly_r_squared_le_lb),
+                                                  np.array(half_hourly_r_squared_le_ub)-np.array(half_hourly_r_squared_le)],
+                    label=label, color=data_colours[i], capsize=5, marker=None)
+
+plt.subplots_adjust(hspace=0.0)
+axs[0].set_ylabel('GPP R-squared')
+axs[1].set_ylabel('LE R-squared')
+axs[1].set_xlabel('Time of day')
+
+# Add tick every hour
+axs[1].set_xticks(np.arange(0, 48, 2))
+axs[1].set_xticklabels([f"{int(tick/2):02d}:{(tick%2)*30:02d}" for tick in np.arange(0, 48, 2)], rotation=45)
+
+plt.savefig("plots/fits_test/Half_hourly_R_squared_normal_years.png")
+plt.close()
+
+# -- Plot scatter of each year vs observations --
+print("Plotting yearly scatter plots...")
+
+for i, label in enumerate(labels):
+    for year in years:
+        yearly_data = Combined_data.sel(time=slice(f"{year}-01-01", f"{year}-12-31"))
+
+        fig, axs = plt.subplots(1, 2, figsize=(12, 6))
+
+        axs[0].scatter(yearly_data["GPP"], yearly_data["GPP_" + label], color=data_colours[i], alpha=0.5)
+        axs[0].plot([yearly_data["GPP"].min(), yearly_data["GPP"].max()],
+                    [yearly_data["GPP"].min(), yearly_data["GPP"].max()],
+                    color='black', linestyle='--')
+        axs[0].set_xlabel("Observed GPP (gC m$^{-2}$ 30min$^{-1}$)")
+        axs[0].set_ylabel(f"Modeled GPP ({label}) (gC m$^{-2}$ 30min$^{-1}$)")
+        axs[0].set_title(f"GPP Scatter Plot - {year}")
+
+        axs[1].scatter(yearly_data["LE"], yearly_data["LE_" + label], color=data_colours[i], alpha=0.5)
+        axs[1].plot([yearly_data["LE"].min(), yearly_data["LE"].max()],
+                    [yearly_data["LE"].min(), yearly_data["LE"].max()],
+                    color='black', linestyle='--')
+        axs[1].set_xlabel("Observed LE (W m$^{-2}$)")
+        axs[1].set_ylabel(f"Modeled LE ({label}) (W m$^{-2}$)")
+        axs[1].set_title(f"LE Scatter Plot - {year}")
+
+        plt.suptitle(f"Scatter Plots for {label} - {year}")
+        plt.savefig(f"plots/fits_test/scatter_plots/Scatter_{label}_{year}_normal_years.png")
+        plt.close()
