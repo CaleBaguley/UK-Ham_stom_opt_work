@@ -16,6 +16,29 @@ sys.path.insert(0, parentdir)
 from input_handeling import run_input_handeling
 
 # -- Input variables --
+
+# Vulnerability curve:
+P50 = -2.83  # MPa
+P88 = -3.41  # MPa
+
+c = np.log(np.log(1-0.5)/np.log(1-0.88)) / np.log(P50/P88)
+b = P50 / (-np.log(0.5))**(1/c)
+
+print("Vulnerability curve parameters:")
+print(f" b: {b}, c: {c}")
+
+def psi_from_plc(plc):
+    """Calculate the water potential from the PLC using the vulnerability curve parameters."""
+    psi = b * (np.log(100 / (100 - plc))) ** (1/c)
+    return psi
+
+PLC_values = np.linspace(0, 16, 17, endpoint=True)
+PLC_water_potential = psi_from_plc(PLC_values)
+
+print("PLC water potential values:")
+for i in range(len(PLC_values)):
+    print(f"PLC: {PLC_values[i]:.1f} %, psi: {PLC_water_potential[i]:.2f} MPa")
+
 # Stress indicators
 stress_indicator = ["wp",
                     "wp",
@@ -45,14 +68,16 @@ end_of_drought_date = np.datetime64("2022-08-15")
 # Set up the file address for the post 2022 run files
 JULES_output_files, labels, data_colours = run_input_handeling(sys.argv,
                                                                default_files=
-                                   ["../../outputs/2022_and_two_average_years/stom_opt_profit_max/latest_run/"],
-                                                               default_labels = ["profit\nmax"],
-                                                               default_colours = ["red"],
+                                                               [
+                                                                   "../../outputs/2022_and_two_average_years/stom_opt_profit_max/latest_run/"],
+                                                               default_labels=["profit\nmax"],
+                                                               default_colours=["red"],
                                                                SOX_files=[],
                                                                impairment_files=
-                                   ["../../outputs/2022_and_two_average_years/impairment_kmax/latest_run/",
-                                    "../../outputs/2022_and_two_average_years/impairment_whole_trunk/latest_run/"
-                                   ],
+                                                               [
+                                                                   "../../outputs/2022_and_two_average_years/impairment_kmax/latest_run/",
+                                                                   "../../outputs/2022_and_two_average_years/impairment_whole_trunk/latest_run/"
+                                                                   ],
                                                                impairment_labels=["kmax\nimpairment",
                                                                                   "whole\ntrunk\nimpairment"],
                                                                experimental_file=[],
@@ -95,15 +120,15 @@ print("-- Load the observation data --")
 observation_data = pd.read_csv(observation_file)
 observation_data_2022 = pd.read_csv(observation_file_2022)
 
-observation_data      = observation_data.rename(columns={"time": "DateTime"})
+observation_data = observation_data.rename(columns={"time": "DateTime"})
 observation_data_2022 = observation_data_2022.rename(columns={"time": "DateTime"})
 
 # Reduce to key observation data
-observation_data      = observation_data[["DateTime", "LE", "GPP"]]
+observation_data = observation_data[["DateTime", "LE", "GPP"]]
 observation_data_2022 = observation_data_2022[["DateTime", "LE", "Rainf"]]
 
 # Convert the date to a datetime object
-observation_data['time']      = pd.to_datetime(observation_data['DateTime'])
+observation_data['time'] = pd.to_datetime(observation_data['DateTime'])
 observation_data_2022['time'] = pd.to_datetime(observation_data_2022['DateTime'])
 
 # Convert to xarray
@@ -122,12 +147,13 @@ for i in range(len(JULES_output_data)):
         if stress_indicator[i] == 'beta':
             JULES_output_data[i][j] = JULES_output_data[i][j][[gpp_key, latent_heat_key, beta_key]]
         elif stress_indicator[i] == 'wp':
-            JULES_output_data[i][j] = JULES_output_data[i][j][[gpp_key, latent_heat_key, psi_root_key, psi_leaf_key, PLC_key]]
+            JULES_output_data[i][j] = JULES_output_data[i][j][
+                [gpp_key, latent_heat_key, psi_root_key, psi_leaf_key, PLC_key]]
         else:
             raise ValueError(f"The input stress for indicator run set {i} must be either 'beta' or 'wp'.")
 
         # Remove x and y coordinates
-        JULES_output_data[i][j] = JULES_output_data[i][j].squeeze(['x','y'])
+        JULES_output_data[i][j] = JULES_output_data[i][j].squeeze(['x', 'y'])
 
         # Remove latitude and longitude coordinates
         JULES_output_data[i][j] = JULES_output_data[i][j].drop_vars(["latitude", "longitude"])
@@ -139,11 +165,10 @@ for i in range(len(JULES_output_data)):
 print("-- Convert to daily values --")
 for i in range(len(JULES_output_data)):
     for j in range(len(JULES_output_data[i])):
-
-
         # Convert PLC to daily max
         # Make a separate version of this to override the mean calculation.
         tmp_plc_daily_max = JULES_output_data[i][j][PLC_key].resample(time="1D").max()
+        tmp_leaf_water_potential_daily_min = JULES_output_data[i][j][psi_leaf_key].resample(time="1D").min()
 
         # Convert GPP from kgC m-2 s-1 to gC m-2 timestep-1
         # kgC -> gC: * 1000
@@ -161,6 +186,7 @@ for i in range(len(JULES_output_data)):
 
         # Set PLC to the daily maximum
         JULES_output_data[i][j][PLC_key] = tmp_plc_daily_max
+        JULES_output_data[i][j][psi_leaf_key] = tmp_leaf_water_potential_daily_min
 
 # observation data
 # Convert to daily mean
@@ -175,10 +201,10 @@ for i in range(len(JULES_output_data)):
     current_data_set = JULES_output_data[i][0]
 
     # Add and set value for the run year dimension
-    current_data_set = current_data_set.assign_coords({'run_year':JULES_output_year[i][0]})
+    current_data_set = current_data_set.assign_coords({'run_year': JULES_output_year[i][0]})
 
     for j in range(1, len(JULES_output_data[i])):
-        tmp_data_set = JULES_output_data[i][j].assign_coords({'run_year':JULES_output_year[i][j]})
+        tmp_data_set = JULES_output_data[i][j].assign_coords({'run_year': JULES_output_year[i][j]})
 
         current_data_set = concat([current_data_set, tmp_data_set], dim='run_year')
 
@@ -227,7 +253,7 @@ observation_data['day_of_year'] = observation_data['time'].dt.dayofyear
 
 # Get the 25th, 50th and 75th percentiles for each day of the year i the observational data
 observation_data_daily_lower_percentile = observation_data.groupby('day_of_year').quantile(lower_percentile, dim='time')
-observation_data_daily_50               = observation_data.groupby('day_of_year').quantile(0.5, dim='time')
+observation_data_daily_50 = observation_data.groupby('day_of_year').quantile(0.5, dim='time')
 observation_data_daily_upper_percentile = observation_data.groupby('day_of_year').quantile(upper_percentile, dim='time')
 
 # -- Print the maximum and minimum difference values --
@@ -235,55 +261,119 @@ print("-- Print the maximum and minimum difference values --")
 print("GPP difference: ")
 for i in range(1, len(JULES_output_data_combined)):
 
-    median_gpp_dif = JULES_output_data_combined[i]['GPP_dif'].quantile(0.5, dim='run_year')
-
-    median_gpp_dif_2021 = median_gpp_dif.sel(time=slice("2021-01-01","2021-12-31"))
-    median_gpp_dif_2022 = median_gpp_dif.sel(time=slice("2022-01-01","2022-12-31"))
-    median_gpp_dif_2023 = median_gpp_dif.sel(time=slice("2023-01-01","2023-12-31"))
-
     label_a = labels[i].replace('\n', ' ')
     label_b = labels[0].replace('\n', ' ')
     print(f"Difference between {label_a} and {label_b} range:")
-    print(f" 2021: [{median_gpp_dif_2021.values.min()}, {median_gpp_dif_2021.values.max()}]")
-    print(f" 2022: [{median_gpp_dif_2022.values.min()}, {median_gpp_dif_2022.values.max()}]")
-    print(f" 2023: [{median_gpp_dif_2023.values.min()}, {median_gpp_dif_2023.values.max()}]")
+
+    median_gpp_dif = JULES_output_data_combined[i]['GPP_dif'].quantile(0.5, dim='run_year')
+    std_gpp_dif = JULES_output_data_combined[i]['GPP_dif'].std(dim='run_year')
+
+    median_gpp_dif_split = []
+    std_gpp_dif_split = []
+    min_gpp_dif_split = []
+    max_gpp_dif_split = []
+    min_gpp_dif_std_split = []
+    max_gpp_dif_std_split = []
+    min_gpp_dif_date_split = []
+    max_gpp_dif_date_split = []
+
+    for year in range(2021, 2024):
+        median_gpp_dif_split.append(median_gpp_dif.sel(time=slice(f"{year}-01-01", f"{year}-12-31")))
+        std_gpp_dif_split.append(std_gpp_dif.sel(time=slice(f"{year}-01-01", f"{year}-12-31")))
+
+        min_index = median_gpp_dif_split[-1].values.argmin()
+        max_index = median_gpp_dif_split[-1].values.argmax()
+
+        min_gpp_dif_split.append(median_gpp_dif_split[-1].values[min_index])
+        max_gpp_dif_split.append(median_gpp_dif_split[-1].values[max_index])
+
+        min_gpp_dif_std_split.append(std_gpp_dif_split[-1].values[min_index])
+        max_gpp_dif_std_split.append(std_gpp_dif_split[-1].values[max_index])
+
+        min_gpp_dif_date_split.append(median_gpp_dif_split[-1].time.values[min_index])
+        max_gpp_dif_date_split.append(median_gpp_dif_split[-1].time.values[max_index])
+
+        print(f" {year}: min: {min_gpp_dif_split[-1]} +- {min_gpp_dif_std_split[-1]}, {min_gpp_dif_date_split[-1]}\n" +
+              f"       max: {max_gpp_dif_split[-1]} +- {max_gpp_dif_std_split[-1]}, {max_gpp_dif_date_split[-1]}")
 
 print("\nQle difference: ")
 for i in range(1, len(JULES_output_data_combined)):
 
-    median_Qle_dif = JULES_output_data_combined[i]['Qle_dif'].quantile(0.5, dim='run_year')
-
-    median_Qle_dif_2021 = median_Qle_dif.sel(time=slice("2021-01-01","2021-12-31"))
-    median_Qle_dif_2022 = median_Qle_dif.sel(time=slice("2022-01-01","2022-12-31"))
-    median_Qle_dif_2023 = median_Qle_dif.sel(time=slice("2023-01-01","2023-12-31"))
-
     label_a = labels[i].replace('\n', ' ')
     label_b = labels[0].replace('\n', ' ')
     print(f"Difference between {label_a} and {label_b} range:")
-    print(f" 2021: [{median_Qle_dif_2021.values.min()}, {median_Qle_dif_2021.values.max()}]")
-    print(f" 2022: [{median_Qle_dif_2022.values.min()}, {median_Qle_dif_2022.values.max()}]")
-    print(f" 2023: [{median_Qle_dif_2023.values.min()}, {median_Qle_dif_2023.values.max()}]")
+
+    median_Qle_dif = JULES_output_data_combined[i]['Qle_dif'].quantile(0.5, dim='run_year')
+    std_Qle_dif = JULES_output_data_combined[i]['Qle_dif'].std(dim='run_year')
+
+    median_Qle_dif_split = []
+    std_Qle_dif_split = []
+    min_Qle_dif_split = []
+    max_Qle_dif_split = []
+    min_Qle_dif_std_split = []
+    max_Qle_dif_std_split = []
+    min_Qle_dif_date_split = []
+    max_Qle_dif_date_split = []
+
+    for year in range(2021, 2024):
+        median_Qle_dif_split.append(median_Qle_dif.sel(time=slice(f"{year}-01-01", f"{year}-12-31")))
+        std_Qle_dif_split.append(std_Qle_dif.sel(time=slice(f"{year}-01-01", f"{year}-12-31")))
+
+        min_index = median_Qle_dif_split[-1].values.argmin()
+        max_index = median_Qle_dif_split[-1].values.argmax()
+
+        min_Qle_dif_split.append(median_Qle_dif_split[-1].values[min_index])
+        max_Qle_dif_split.append(median_Qle_dif_split[-1].values[max_index])
+
+        min_Qle_dif_std_split.append(std_Qle_dif_split[-1].values[min_index])
+        max_Qle_dif_std_split.append(std_Qle_dif_split[-1].values[max_index])
+
+        min_Qle_dif_date_split.append(median_Qle_dif_split[-1].time.values[min_index])
+        max_Qle_dif_date_split.append(median_Qle_dif_split[-1].time.values[max_index])
+
+        print(f" {year}: min: {min_Qle_dif_split[-1]} +- {min_Qle_dif_std_split[-1]}, {min_Qle_dif_date_split[-1]}\n" +
+              f"       max: {max_Qle_dif_split[-1]} +- {max_Qle_dif_std_split[-1]}, {max_Qle_dif_date_split[-1]}")
 
 print("\nLeaf water potential difference: ")
 for i in range(1, len(JULES_output_data_combined)):
 
-    median_psi_dif = JULES_output_data_combined[i][psi_leaf_key + '_dif'].quantile(0.5, dim='run_year')
-
-    median_psi_dif_2021 = median_psi_dif.sel(time=slice("2021-01-01","2021-12-31"))
-    median_psi_dif_2022 = median_psi_dif.sel(time=slice("2022-01-01","2022-12-31"))
-    median_psi_dif_2023 = median_psi_dif.sel(time=slice("2023-01-01","2023-12-31"))
-
     label_a = labels[i].replace('\n', ' ')
     label_b = labels[0].replace('\n', ' ')
     print(f"Difference between {label_a} and {label_b} range:")
-    print(f" 2021: [{median_psi_dif_2021.values.min()}, {median_psi_dif_2021.values.max()}]")
-    print(f" 2022: [{median_psi_dif_2022.values.min()}, {median_psi_dif_2022.values.max()}]")
-    print(f" 2023: [{median_psi_dif_2023.values.min()}, {median_psi_dif_2023.values.max()}]")
 
+    median_psi_dif = JULES_output_data_combined[i][psi_leaf_key + '_dif'].quantile(0.5, dim='run_year')
+    std_psi_dif = JULES_output_data_combined[i][psi_leaf_key + '_dif'].std(dim='run_year')
+
+    median_psi_dif_split = []
+    std_psi_dif_split = []
+    min_psi_dif_split = []
+    max_psi_dif_split = []
+    min_psi_dif_std_split = []
+    max_psi_dif_std_split = []
+    min_psi_dif_date_split = []
+    max_psi_dif_date_split = []
+
+    for year in range(2021, 2024):
+        median_psi_dif_split.append(median_psi_dif.sel(time=slice(f"{year}-01-01", f"{year}-12-31")))
+        std_psi_dif_split.append(std_psi_dif.sel(time=slice(f"{year}-01-01", f"{year}-12-31")))
+
+        min_index = median_psi_dif_split[-1].values.argmin()
+        max_index = median_psi_dif_split[-1].values.argmax()
+
+        min_psi_dif_split.append(median_psi_dif_split[-1].values[min_index])
+        max_psi_dif_split.append(median_psi_dif_split[-1].values[max_index])
+
+        min_psi_dif_std_split.append(std_psi_dif_split[-1].values[min_index])
+        max_psi_dif_std_split.append(std_psi_dif_split[-1].values[max_index])
+
+        min_psi_dif_date_split.append(median_psi_dif_split[-1].time.values[min_index])
+        max_psi_dif_date_split.append(median_psi_dif_split[-1].time.values[max_index])
+
+        print(f" {year}: min: {min_psi_dif_split[-1]} +- {min_psi_dif_std_split[-1]}, {min_psi_dif_date_split[-1]}\n" +
+              f"       max: {max_psi_dif_split[-1]} +- {max_psi_dif_std_split[-1]}, {max_psi_dif_date_split[-1]}")
 
 # -- Plot the data --
-fig, axs = plt.subplots(8, figsize=fig_size, sharex=True, height_ratios = [2,1,2,1,2,1,1,2])
-
+fig, axs = plt.subplots(8, figsize=fig_size, sharex=True, height_ratios=[2, 1, 2, 1, 2, 1, 1, 2])
 
 for i in range(len(JULES_output_data_combined)):
 
@@ -292,14 +382,14 @@ for i in range(len(JULES_output_data_combined)):
                 JULES_output_data_combined[i].quantile(0.5, dim='run_year')[gpp_key].values,
                 label=labels[i],
                 color=data_colours[i],
-                zorder = 3)
+                zorder=3)
 
     axs[0].fill_between(JULES_output_data_combined[i].time.values,
                         JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[gpp_key].values,
                         JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[gpp_key].values,
                         alpha=0.5,
                         color=data_colours[i],
-                        zorder = 2)
+                        zorder=2)
 
     """axs[0].fill_between(JULES_output_data_combined[i].time.values,
                         JULES_output_data_combined[i].quantile(0.05, dim='run_year')[gpp_key].values,
@@ -314,13 +404,13 @@ for i in range(len(JULES_output_data_combined)):
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')['GPP_dif'].values,
                     label=labels[i],
                     color=data_colours[i],
-                    zorder = 3)
+                    zorder=3)
         axs[1].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')['GPP_dif'].values,
                             JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')['GPP_dif'].values,
                             alpha=0.5,
                             color=data_colours[i],
-                            zorder = 2)
+                            zorder=2)
         """axs[1].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(0.05, dim='run_year')['GPP_dif'].values,
                             JULES_output_data_combined[i].quantile(0.95, dim='run_year')['GPP_dif'].values,
@@ -333,13 +423,15 @@ for i in range(len(JULES_output_data_combined)):
                 JULES_output_data_combined[i].quantile(0.5, dim='run_year')[latent_heat_key].values,
                 label=labels[i],
                 color=data_colours[i],
-                zorder = 3)
+                zorder=3)
     axs[2].fill_between(JULES_output_data_combined[i].time.values,
-                        JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[latent_heat_key].values,
-                        JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[latent_heat_key].values,
+                        JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[
+                            latent_heat_key].values,
+                        JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[
+                            latent_heat_key].values,
                         alpha=0.5,
                         color=data_colours[i],
-                        zorder = 2)
+                        zorder=2)
     """axs[2].fill_between(JULES_output_data_combined[i].time.values,
                         JULES_output_data_combined[i].quantile(0.05, dim='run_year')[latent_heat_key].values,
                         JULES_output_data_combined[i].quantile(0.95, dim='run_year')[latent_heat_key].values,
@@ -353,13 +445,13 @@ for i in range(len(JULES_output_data_combined)):
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')['Qle_dif'].values,
                     label=labels[i],
                     color=data_colours[i],
-                    zorder = 3)
+                    zorder=3)
         axs[3].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')['Qle_dif'].values,
                             JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')['Qle_dif'].values,
                             alpha=0.5,
                             color=data_colours[i],
-                            zorder = 2)
+                            zorder=2)
         """axs[3].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(0.05, dim='run_year')['Qle_dif'].values,
                             JULES_output_data_combined[i].quantile(0.95, dim='run_year')['Qle_dif'].values,
@@ -374,12 +466,14 @@ for i in range(len(JULES_output_data_combined)):
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_leaf_key].values,
                     label=labels[i],
                     color=data_colours[i],
-                    zorder = 3)
+                    zorder=3)
         axs[4].fill_between(JULES_output_data_combined[i].time.values,
-                            JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[psi_leaf_key].values,
-                            JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[psi_leaf_key].values,
+                            JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[
+                                psi_leaf_key].values,
+                            JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[
+                                psi_leaf_key].values,
                             alpha=0.5, color=data_colours[i],
-                            zorder = 2)
+                            zorder=2)
         """axs[4].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(0.05, dim='run_year')[psi_leaf_key].values,
                             JULES_output_data_combined[i].quantile(0.95, dim='run_year')[psi_leaf_key].values,
@@ -389,10 +483,10 @@ for i in range(len(JULES_output_data_combined)):
         # Plot the root water potential
         axs[4].plot(JULES_output_data_combined[i].time.values,
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_root_key].values,
-                    linestyle = ':',
+                    linestyle=':',
                     label=labels[i],
                     color=data_colours[i],
-                    zorder = 3)
+                    zorder=3)
 
         # Plot the difference in leaf water potential
         if (i > 0):
@@ -402,8 +496,10 @@ for i in range(len(JULES_output_data_combined)):
                         color=data_colours[i],
                         zorder=3)
             axs[5].fill_between(JULES_output_data_combined[i].time.values,
-                                JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[psi_root_key+ '_dif'].values,
-                                JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[psi_root_key+ '_dif'].values,
+                                JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[
+                                    psi_root_key + '_dif'].values,
+                                JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[
+                                    psi_root_key + '_dif'].values,
                                 alpha=0.5, color=data_colours[i],
                                 zorder=2)
 
@@ -425,12 +521,12 @@ for i in range(len(JULES_output_data_combined)):
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')[PLC_key].values,
                     label=labels[i],
                     color=data_colours[i],
-                    zorder = 3)
+                    zorder=3)
         axs[7].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[PLC_key].values,
                             JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[PLC_key].values,
                             alpha=0.5, color=data_colours[i],
-                            zorder = 2)
+                            zorder=2)
         """axs[6].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(0.05, dim='run_year')[PLC_key].values,
                             JULES_output_data_combined[i].quantile(0.95, dim='run_year')[PLC_key].values,
@@ -441,11 +537,13 @@ for i in range(len(JULES_output_data_combined)):
 axs[0].fill_between(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
                     observation_data_daily_lower_percentile[gpp_key].values[:-1],
                     observation_data_daily_upper_percentile[gpp_key].values[:-1],
-                    alpha=0.3, color="black", label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
+                    alpha=0.3, color="black",
+                    label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
 axs[0].fill_between(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
                     observation_data_daily_lower_percentile[gpp_key].values[:-1],
                     observation_data_daily_upper_percentile[gpp_key].values[:-1],
-                    alpha=0.3, color="black", label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
+                    alpha=0.3, color="black",
+                    label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
 """axs[0].plot(observation_data_2022.time.values,
             observation_data_2022[gpp_key].values,
             color="black", label="Observation 2022", linestyle='--', linewidth=2)"""
@@ -453,21 +551,26 @@ axs[0].fill_between(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
 axs[2].fill_between(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
                     observation_data_daily_lower_percentile['LE'].values[:-1],
                     observation_data_daily_upper_percentile['LE'].values[:-1],
-                    alpha=0.3, color="black", label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
+                    alpha=0.3, color="black",
+                    label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
 axs[2].fill_between(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
                     observation_data_daily_lower_percentile['LE'].values[:-1],
                     observation_data_daily_upper_percentile['LE'].values[:-1],
-                    alpha=0.3, color="black", label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
+                    alpha=0.3, color="black",
+                    label=f"Observation {int(lower_percentile * 100)}th-{int(upper_percentile * 100)}th percentile")
 axs[2].fill_between(observation_data_2022.time.values,
                     observation_data_2022['LE'].values,
                     observation_data_2022['LE'].values,
                     color="black", label="Observation 2022")
 
-
 """# Add horizontal zero line to the difference plots
 axs[1].axhline(0, color='black', lw=0.5, ls='--')
 axs[3].axhline(0, color='black', lw=0.5, ls='--')
 axs[5].axhline(0, color='black', lw=0.5, ls='--')"""
+
+# Add PLC lines to the water potential plot
+for val in PLC_water_potential:
+    axs[4].axhline(val, color='black', lw=0.5, ls='--', alpha=0.5)
 
 # Mark the 2022 drought period
 for ax in axs:
@@ -516,7 +619,7 @@ cap_ylim_values = [6,
 for i in np.argwhere(cap_ylim_mask).flatten():
     yrange = axs[i].get_ylim()
     yrange_min = max(yrange[0], -cap_ylim_values[i])
-    yrange_max = min(yrange[1],  cap_ylim_values[i])
+    yrange_max = min(yrange[1], cap_ylim_values[i])
     axs[i].set_ylim(yrange_min, yrange_max)
 
 # Set legend
@@ -538,6 +641,7 @@ axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", bbox_to_anc
 plt.subplots_adjust(left=0.1, right=0.85, top=0.95, bottom=0.05)
 
 # -- Save the plot --
-plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_averge_years_reduced_models_with_difference.png", dpi=300)
+plt.savefig(
+    "../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_averge_years_reduced_models_with_difference.png",
+    dpi=300)
 plt.close()
-
