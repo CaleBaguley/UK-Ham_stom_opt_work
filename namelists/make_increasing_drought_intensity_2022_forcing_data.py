@@ -11,7 +11,9 @@ output_address = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/
 
 other_years_range = [2011, 2018]
 
-num_years = 2
+num_years = 3
+
+no_spring_rainfall = True  # If True, sets spring rainfall (March, April, May) to 0 in the drought years
 
 # -- Load and set up the data -- #
 # Load the data
@@ -38,10 +40,11 @@ for i in range(num_years):
     # Halve the precipitation for each year
     new_year['Precip'] = new_year['Precip']/(2**(i+1))
 
-    """# Set the spring rainfall to 0 for the new year
-    spring_entries = 3 <= new_year['time.month']
-    spring_entries &= new_year['time.month'] <= 5
-    new_year['Precip'].loc[spring_entries] = 0"""
+    # Set the spring rainfall to 0 for the new year
+    if(no_spring_rainfall):
+        spring_entries = 3 <= new_year['time.month']
+        spring_entries &= new_year['time.month'] <= 5
+        new_year['Precip'].loc[spring_entries] = 0
 
     run_years_data = xarray.concat([run_years_data, new_year], dim='time')
 
@@ -57,7 +60,6 @@ run_years_data.to_netcdf(output_address + f"alice_holt_met_data_2022_increasing_
 
 # -- add non drought year in front of the drought years -- #
 
-# Make folder if it doesn't exist
 # Make the folder if it doesn't exist, or clear it of existing files if it does
 if not os.path.exists(output_address + "increasing_drought_intensity_with_normal_year/"):
     print(f"Creating output directory: {output_address}increasing_drought_intensity_with_normal_year/")
@@ -88,6 +90,8 @@ for year in range(other_years_range[0], other_years_range[1]):
 
     # Sort the data by time
     current_data = current_data.sortby('time')
+
+    print(f"Data time range: {current_data.time.values[0]} to {current_data.time.values[-1]}")
 
     # save the data
     print(f"Saving data for {year} followed by increasing drought intensity years.")
