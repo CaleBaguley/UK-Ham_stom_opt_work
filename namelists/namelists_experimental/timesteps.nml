@@ -7,7 +7,7 @@ print_step=48,
 timestep_len=1800,
 /
 &jules_spinup
-max_spinup_cycles=100,
+max_spinup_cycles=10,
 nvars=2,
 spinup_end='2013-01-01 00:00:00',
 spinup_start='2011-01-01 00:00:00',
