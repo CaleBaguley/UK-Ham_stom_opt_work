@@ -78,7 +78,7 @@ else:
 
 # -- Calculate the mean plc --
 for i in range(len(JULES_output_data)):
-    # Plc only aplies when using water potential as a stress indicator
+    # Plc only applies when using water potential as a stress indicator
     if(stress_indicator[i] == "wp"):
         # Combine the PFTs to a mean value
         #JULES_output_data[i] = mean_pfts(JULES_output_data[i], plc_key)
