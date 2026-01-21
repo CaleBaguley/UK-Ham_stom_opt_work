@@ -328,8 +328,8 @@ for i in range(len(JULES_output_data_combined)):
 legend_labels.append(f"Obs")
 legend_lines.append(plt.Line2D([0], [0], color="black", lw=2, alpha=0.3))
 
-axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", frameon = False,
-              **legend_txt, bbox_to_anchor=(0.995,0.99))
+legend = axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", frameon = False,
+                       **legend_txt, bbox_to_anchor=(0.995,0.99))
 
 # Set the x ticks to only show month
 axs[2].xaxis.set_major_formatter(
@@ -342,9 +342,16 @@ axs[2].set_xticklabels(current_x_ticks_labels, **axis_txt)
 
 # set the x-axis label
 axs[2].set_xlabel('')
-plt.text(0.17, -0.21, 'Average year', ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
-plt.text(0.50, -0.21, '2022', ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
-plt.text(0.83, -0.21, 'Average year', ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
+text_instances = []
+text_instances.append(plt.text(0.17, -0.21, 'Average year',
+                               ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
+                      )
+text_instances.append(plt.text(0.50, -0.21, '2022',
+                               ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
+                      )
+text_instances.append(plt.text(0.83, -0.21, 'Average year',
+                               ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
+                      )
 
 # Set the tick parameters
 axs[0].tick_params(**tick_text)
@@ -356,5 +363,41 @@ plt.subplots_adjust(left = 0.10, right=0.80, top=0.95, bottom=0.15)
 
 # -- Save the plot --
 plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_average_years_runs.png")
+
+# -- Drop the last year --
+axs[2].set_xlim([np.datetime64("2021-01-01"), np.datetime64("2023-01-01")])
+
+# Remove the legend
+legend.remove()
+
+# Update the right hand margin now the legend is removed
+plt.subplots_adjust(right=0.95)
+
+# Remove and re-add the text at the bottom of the plot
+for txt in text_instances:
+    txt.remove()
+plt.text(0.25, -0.21, 'Average year', ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
+plt.text(0.75, -0.21, '2022', ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
+
+# Change x-axis ticks
+# Set the x ticks to only show month
+axs[2].xaxis.set_major_formatter(
+    mdates.ConciseDateFormatter(axs[2].xaxis.get_major_locator()))
+current_x_ticks_labels = axs[2].get_xticklabels()
+for i in range(len(current_x_ticks_labels)):
+    if current_x_ticks_labels[i].get_text().isnumeric():
+        current_x_ticks_labels[i].set_text('Jan')  # Get only the month
+axs[2].set_xticklabels(current_x_ticks_labels, **axis_txt)
+
+plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_one_average_year_runs.png")
 plt.close()
 
+# -- Print PLC at the end of each year --
+for model in range(len(JULES_output_data_combined)):
+    if stress_indicator[model] == 'wp':
+        print(f"Model: {labels[model]}")
+        for year in range(2021, 2024):
+            end_of_year_date = np.datetime64(f"{year}-12-31")
+            plc_value = JULES_output_data_combined[model].sel(time=end_of_year_date)[PLC_key].mean().values
+            print(f"  PLC at end of {year}: {plc_value:.2f}%")
+            print(f"  Max PLC in {year}: {JULES_output_data_combined[model].sel(time=slice(f'{year}-01-01', f'{year}-12-31'))[PLC_key].max().values:.2f}%")
