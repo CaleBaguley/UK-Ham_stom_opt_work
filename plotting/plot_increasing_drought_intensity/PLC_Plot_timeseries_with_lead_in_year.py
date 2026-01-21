@@ -1,6 +1,5 @@
-from JULES_Plotting_and_Analysis.src.plotting.plot_flux_results import plot_flux_data
-from JULES_Plotting_and_Analysis.src.plotting.plot_daily import plot_daily_max
 from xarray import open_dataset, concat
+import matplotlib.dates as mdates
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
@@ -128,8 +127,6 @@ for i in range(len(JULES_output_data)):
     combined_run = JULES_output_data[i][0]
     combined_run = combined_run.assign_coords({'run_id': 0})
 
-    print(combined_run)
-
     for j in range(1, len(JULES_output_data[i])):
         print(f"    Processing data set {j+1} of {len(JULES_output_data[i])}")
         current_run = JULES_output_data[i][j]
@@ -222,11 +219,13 @@ axs[3].set_ylabel('maximum daily PLC (%)')
 # Remove hspace
 plt.subplots_adjust(hspace=0.0)
 
-#plt.xlim(np.datetime64("2023-01-01"), np.datetime64("2026-01-01"))
+plt.xlim(np.datetime64("2022-01-01"), np.datetime64("2025-01-01"))
 axs[2].set_ylim(-2.5, 0)
 
 # Add gridlines
 for ax in axs:
+    ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1, 7)))
+    ax.xaxis.set_minor_locator(mdates.MonthLocator())
     ax.grid(visible=True, which='major', color='lightgrey', linestyle='-')
     ax.grid(visible=True, which='minor', color='lightgrey', linestyle='-', alpha=0.2)
     ax.minorticks_on()
