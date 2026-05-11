@@ -45,6 +45,8 @@ axis_txt   = {'fontname': 'Helvetica Neue', 'fontsize': 23, 'fontweight': 'bold'
 legend_txt = {'fontsize': 20}
 tick_text  = {'labelsize': 20}
 
+line_width = 3
+
 bootstrap_samples = 1000
 
 # -- Source files --
@@ -395,7 +397,8 @@ plt.close()
 
 # -- Plot the PLC in a separate figure --
 print("-- Plot the PLC in a separate figure --")
-fig, axs = plt.subplots(figsize=(16,9))
+inch = 2.54
+fig, axs = plt.subplots(figsize=(43/inch, 20/inch))
 for i in range(len(JULES_output_data)):
 
     if stress_indicator[i] != 'wp':
@@ -404,7 +407,7 @@ for i in range(len(JULES_output_data)):
     # Plot PLC
     axs.plot(JULES_output_data[i].time.values,
              JULES_output_data[i][PLC_key].values,
-             label=labels[i], color=data_colours[i])
+             label=labels[i], color=data_colours[i], linewidth=line_width)
 
 # Format the plot
 
@@ -434,7 +437,53 @@ text_instances.append(plt.text(0.83, -0.1, 'Quarter rainfall',
 
 
 # Set y range
-axs.set_ylim([0.0, 55.0])
+#axs.set_ylim([0.0, 55.0])
+
+# Set the y-axis label
+axs.set_ylabel('PLC (%)', **axis_txt)
+
+# Set the tick parameters
+axs.tick_params(**tick_text)
+
+# Adjust the margins
+plt.subplots_adjust(left = 0.10, right=0.95, top=0.85, bottom=0.15)
+
+# Set legend
+# Add a legend to the plots
+legend_labels = []
+legend_lines = []
+
+# Add the data lines to the legend
+for i in range(1, len(labels)):
+    legend_labels.append(labels[i])
+    legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], lw=line_width))
+
+legend = axs.legend(legend_lines, legend_labels, ncol=len(legend_labels), loc="upper left", frameon = False,
+                    **legend_txt, bbox_to_anchor=(0.0, 1.2))
+
+plt.savefig("../plots/increasing_drought_intensity/PLC_results.png")
+
+# Set x range
+axs.set_xlim([np.datetime64("2022-01-01"), np.datetime64(f"2023-01-01")])
+
+axs.xaxis.set_major_formatter(
+    mdates.ConciseDateFormatter(axs.xaxis.get_major_locator()))
+current_x_ticks_labels = axs.get_xticklabels()
+for i in range(len(current_x_ticks_labels)):
+    if current_x_ticks_labels[i].get_text().isnumeric():
+        current_x_ticks_labels[i].set_text('Jan')  # Get only the month
+axs.set_xticklabels(current_x_ticks_labels, **axis_txt)
+
+# set the x-axis label
+axs.set_xlabel('')
+text_instances = []
+text_instances.append(plt.text(0.50, -0.21, '2022',
+                               ha='center', va='top', transform=axs.transAxes, **axis_txt)
+                      )
+
+
+# Set y range
+axs.set_ylim([0.0, 25.0])
 
 # Set the y-axis label
 axs.set_ylabel('PLC (%)', **axis_txt)
@@ -445,6 +494,20 @@ axs.tick_params(**tick_text)
 # Adjust the margins
 plt.subplots_adjust(left = 0.10, right=0.95, top=0.95, bottom=0.15)
 
-plt.savefig("../plots/increasing_drought_intensity/PLC_results.png")
+# Set legend
+# Add a legend to the plots
+legend_labels = []
+legend_lines = []
+
+# Add the data lines to the legend
+for i in range(1, len(labels)):
+    legend_labels.append(labels[i])
+    legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], lw=2))
+
+legend = axs.legend(legend_lines, legend_labels, ncol=1, loc="upper left", frameon = False,
+                    **legend_txt, bbox_to_anchor=(0.00, 0.999))
+
+plt.savefig("../plots/increasing_drought_intensity/PLC_results_2022.png")
+
 
 plt.close()
