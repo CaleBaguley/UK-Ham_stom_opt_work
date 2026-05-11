@@ -7,7 +7,7 @@ if [[ $# -gt 0 ]]; then
   # loop through all arguments
   for arg in "$@"; do
     if [[ $arg == "-override_existing" ]]; then
-      echo "Plotting experimental run data"
+      echo "Overwriting any existing run results"
       overwrite="-override_existing"
     else
       echo "Invalid argument passed to script: $arg"
