@@ -43,8 +43,10 @@ upper_percentile = 0.84
 figsize = (16, 9)
 title_txt  = {'fontname': 'Helvetica Neue', 'fontsize': 32, 'fontweight': 'bold'}
 axis_txt   = {'fontname': 'Helvetica Neue', 'fontsize': 23, 'fontweight': 'bold'}
-legend_txt = {'fontsize': 20}
+legend_txt = {'fontsize': 18}
 tick_text  = {'labelsize': 20}
+
+line_width = 3
 
 bootstrap_samples = 1000
 
@@ -56,7 +58,7 @@ JULES_output_files, labels, data_colours = run_input_handeling(sys.argv,
                                    ["../../outputs/2022_and_two_average_years/Base_JULES/latest_run/",
                                     "../../outputs/2022_and_two_average_years/stom_opt_profit_max/latest_run/"
                                    ],
-                                                               default_labels= ["Ctl", "Sperry"],
+                                                               default_labels= ["JULES", "Sperry"],
                                                                SOX_files=
                                    ["../../outputs/2022_and_two_average_years/stom_opt_sox/latest_run/"
                                    ],
@@ -97,7 +99,8 @@ for run_folder in JULES_output_files:
 
     for file in files:
         current = open_dataset(run_folder + file)
-        data_list.append(deepcopy(open_dataset(run_folder + file)))
+        data_list.append(deepcopy(current))
+        current.close()
         file_list.append(file)
         year.append(int(file.split("_")[-1].split(".")[0]) + 10000*int(file.split("_")[-3]))
 
@@ -323,13 +326,16 @@ observation_data_daily_upper_percentile = observation_data.groupby('day_of_year'
 # -- Plot the data --
 fig, axs = plt.subplots(3, figsize=figsize, sharex=True)
 
+inch = 2.54
+
+fig.set_size_inches(39/inch, 22/inch)
 
 for i in range(len(JULES_output_data_combined)):
 
     # Plot the GPP
     axs[0].plot(JULES_output_data_combined[i].time.values,
              JULES_output_data_combined[i].quantile(0.5, dim='run_year')[gpp_key].values,
-             label=labels[i], color=data_colours[i])
+             label=labels[i], color=data_colours[i], linewidth=line_width)
 
     axs[0].fill_between(JULES_output_data_combined[i].time.values,
                         JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[gpp_key].values,
@@ -339,7 +345,7 @@ for i in range(len(JULES_output_data_combined)):
     # Plot the latent heat
     axs[1].plot(JULES_output_data_combined[i].time.values,
              JULES_output_data_combined[i].quantile(0.5, dim='run_year')[latent_heat_key].values,
-             label=labels[i], color=data_colours[i])
+             label=labels[i], color=data_colours[i], linewidth=line_width)
     axs[1].fill_between(JULES_output_data_combined[i].time.values,
                         JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[latent_heat_key].values,
                         JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[latent_heat_key].values,
@@ -350,11 +356,11 @@ for i in range(len(JULES_output_data_combined)):
         # plot root water potential
         axs[2].plot(JULES_output_data_combined[i].time.values,
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_root_key].values,
-                    label=labels[i], color=data_colours[i], linestyle='--')
+                    label=labels[i], color=data_colours[i], linestyle='--', linewidth=line_width)
 
         axs[2].plot(JULES_output_data_combined[i].time.values,
                  JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_leaf_key].values,
-                 label=labels[i], color=data_colours[i])
+                 label=labels[i], color=data_colours[i], linewidth=line_width)
         axs[2].fill_between(JULES_output_data_combined[i].time.values,
                             JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[psi_leaf_key].values,
                             JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[psi_leaf_key].values,
@@ -365,7 +371,7 @@ for i in range(len(JULES_output_data_combined)):
         ax2 = axs[2].twinx()
         ax2.plot(JULES_output_data_combined[i].time.values,
                  JULES_output_data_combined[i].quantile(0.5, dim='run_year')[beta_key].values,
-                 label=labels[i], color=data_colours[i])
+                 label=labels[i], color=data_colours[i], linewidth=line_width)
         ax2.fill_between(JULES_output_data_combined[i].time.values,
                         JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[beta_key].values,
                         JULES_output_data_combined[i].quantile(upper_percentile, dim='run_year')[beta_key].values,
@@ -376,10 +382,10 @@ for i in range(len(JULES_output_data_combined)):
 # Plot observation data
 axs[0].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
             observation_data_daily_50[gpp_key].values[:-1],
-            color="black", label="Observation median", linestyle='-', linewidth=2)
+            color="black", label="Observation median", linestyle='-', linewidth=line_width)
 axs[0].plot(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
             observation_data_daily_50[gpp_key].values[:-1],
-            color="black", label="Observation median", linestyle='-', linewidth=2)
+            color="black", label="Observation median", linestyle='-', linewidth=line_width)
 axs[0].fill_between(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
                     observation_data_daily_lower_percentile[gpp_key].values[:-1],
                     observation_data_daily_upper_percentile[gpp_key].values[:-1],
@@ -394,13 +400,13 @@ axs[0].fill_between(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
 
 axs[1].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
             observation_data_daily_50['LE'].values[:-1],
-            color="black", label="Observation median", linestyle='-', linewidth=2)
+            color="black", label="Observation median", linestyle='-', linewidth=line_width)
 axs[1].plot(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
             observation_data_daily_50['LE'].values[:-1],
-            color="black", label="Observation median", linestyle='-', linewidth=2)
+            color="black", label="Observation median", linestyle='-', linewidth=line_width)
 axs[1].plot(observation_data_2022.time.values,
             observation_data_2022['LE'].values,
-            color="black", label="Observation 2022", linestyle='-', linewidth=2)
+            color="black", label="Observation 2022", linestyle='-', linewidth=line_width)
 axs[1].fill_between(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
                     observation_data_daily_lower_percentile['LE'].values[:-1],
                     observation_data_daily_upper_percentile['LE'].values[:-1],
@@ -438,14 +444,14 @@ legend_lines = []
 # Add the data lines to the legend
 for i in range(len(JULES_output_data_combined)):
     legend_labels.append(labels[i])
-    legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], lw=2))
+    legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], linewidth=line_width))
 
 # Add the observation lines to the legend
-legend_labels.append(f"Obs")
-legend_lines.append(plt.Line2D([0], [0], color="black", lw=2, alpha=0.3))
+legend_labels.append(f"Observation")
+legend_lines.append(plt.Line2D([0], [0], color="black", linewidth=line_width))
 
-legend = axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", frameon = False,
-                       **legend_txt, bbox_to_anchor=(0.995,0.99))
+legend = axs[0].legend(legend_lines, legend_labels, ncol=len(legend_labels), loc="upper left", frameon = False,
+                       **legend_txt, bbox_to_anchor=(0.0, 1.4))
 
 # Set the x ticks to only show month
 axs[2].xaxis.set_major_formatter(
@@ -486,7 +492,7 @@ plt.savefig("../plots/2022_and_two_normal_years/UK-Ham_2022_and_two_average_year
 axs[2].set_xlim([np.datetime64("2021-01-01"), np.datetime64("2023-01-01")])
 
 # Remove the legend
-legend.remove()
+#legend.remove()
 
 # Update the right hand margin now the legend is removed
 plt.subplots_adjust(right=0.95)
@@ -581,3 +587,99 @@ axs.set_xticklabels(current_x_ticks_labels, **axis_txt)
 
 plt.savefig("../plots/2022_and_two_normal_years/UK-Ham_2022_and_one_average_year_PLC.png")
 plt.close()
+
+# Plot just GPP and LE for 2022
+# -- Plot the data --
+fig, axs = plt.subplots(2, figsize=figsize, sharex=True)
+
+
+for i in range(1): #range(len(JULES_output_data_combined)):
+
+    # Plot the GPP
+    axs[0].plot(JULES_output_data_combined[i].time.values,
+             JULES_output_data_combined[i].quantile(0.5, dim='run_year')[gpp_key].values,
+             label=labels[i], color=data_colours[i])
+
+    # Plot the latent heat
+    axs[1].plot(JULES_output_data_combined[i].time.values,
+             JULES_output_data_combined[i].quantile(0.5, dim='run_year')[latent_heat_key].values,
+             label=labels[i], color=data_colours[i])
+
+
+# Plot observation data
+axs[0].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
+            observation_data_daily_50[gpp_key].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
+axs[0].plot(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
+            observation_data_daily_50[gpp_key].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
+
+axs[1].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
+            observation_data_daily_50['LE'].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
+axs[1].plot(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
+            observation_data_daily_50['LE'].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
+axs[1].plot(observation_data_2022.time.values,
+            observation_data_2022['LE'].values,
+            color="black", label="Observation 2022", linestyle='-', linewidth=2)
+
+
+
+# Format the plot
+# Set x range
+axs[0].set_xlim([np.datetime64("2022-01-01"), np.datetime64("2023-01-01")])
+
+# Remove hspace
+plt.subplots_adjust(hspace=0.0)
+
+# Set labels
+axs[1].set_xlabel("Time")
+# Set y-axis labels
+axs[0].set_ylabel('GPP\n(gC $m^{-2}$ day$^{-1}$)', **axis_txt)
+axs[1].set_ylabel('Latent heat\n(W $m^{-2}$)', **axis_txt)
+
+
+# Set legend
+# Add a legend to the plots
+legend_labels = []
+legend_lines = []
+
+# Add the data lines to the legend
+for i in range(1):# range(len(JULES_output_data_combined)):
+    legend_labels.append(labels[i])
+    legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], lw=2))
+
+# Add the observation lines to the legend
+legend_labels.append(f"Observation")
+legend_lines.append(plt.Line2D([0], [0], color="black", lw=2))
+
+legend = axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", frameon = False,
+                       **legend_txt, bbox_to_anchor=(0.80, 0.999))
+
+# Set the x ticks to only show month
+axs[1].xaxis.set_major_formatter(
+    mdates.ConciseDateFormatter(axs[1].xaxis.get_major_locator()))
+current_x_ticks_labels = axs[1].get_xticklabels()
+for i in range(len(current_x_ticks_labels)):
+    if current_x_ticks_labels[i].get_text().isnumeric():
+        current_x_ticks_labels[i].set_text('Jan')  # Get only the month
+axs[1].set_xticklabels(current_x_ticks_labels, **axis_txt)
+
+# set the x-axis label
+axs[1].set_xlabel('')
+text_instances = []
+
+text_instances.append(plt.text(0.50, -0.21, '2022',
+                               ha='center', va='top', transform=axs[1].transAxes, **axis_txt)
+                      )
+
+# Set the tick parameters
+axs[0].tick_params(**tick_text)
+axs[1].tick_params(**tick_text)
+
+# Adjust the margins
+plt.subplots_adjust(left = 0.10, right=0.95, top=0.90, bottom=0.15)
+
+# -- Save the plot --
+plt.savefig("../plots/2022_and_two_normal_years/UK-Ham_2022.png")

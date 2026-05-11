@@ -18,7 +18,7 @@ from input_handeling import run_input_handeling
 
 # -- Input variables --
 # Stress indicators
-stress_indicator = ["beta",
+stress_indicator = [#"beta",
                     "wp",
                     "wp",
                     "wp",
@@ -43,7 +43,7 @@ upper_percentile = 0.84
 figsize = (16, 9)
 title_txt  = {'fontname': 'Helvetica Neue', 'fontsize': 32, 'fontweight': 'bold'}
 axis_txt   = {'fontname': 'Helvetica Neue', 'fontsize': 23, 'fontweight': 'bold'}
-legend_txt = {'fontsize': 20}
+legend_txt = {'fontsize': 18}
 tick_text  = {'labelsize': 20}
 
 # -- Source files --
@@ -51,10 +51,11 @@ tick_text  = {'labelsize': 20}
 # Set up the file address for the post 2022 run files
 JULES_output_files, labels, data_colours = run_input_handeling(sys.argv,
                                                                default_files=
-                                   ["../../outputs/2022_and_two_average_years/Base_JULES/latest_run/",
+                                   [#"../../outputs/2022_and_two_average_years/Base_JULES/latest_run/",
                                     "../../outputs/2022_and_two_average_years/stom_opt_profit_max/latest_run/"
                                    ],
-                                                               default_labels= ["Ctl", "Sperry"],
+                                                               default_labels= ["Sperry"],#["Ctl", "Sperry"],
+                                                               default_colours = ["red"],
                                                                SOX_files=
                                    ["../../outputs/2022_and_two_average_years/stom_opt_sox/latest_run/"
                                    ],
@@ -64,6 +65,7 @@ JULES_output_files, labels, data_colours = run_input_handeling(sys.argv,
                                     "../../outputs/2022_and_two_average_years/impairment_whole_trunk/latest_run/"
                                    ],
                                                                impairment_labels= ["Kmax\nimpairment", "Whole trunk\nimpairment"],
+                                                               impairment_colours = ["purple","orange"],
                                                                experimental_file=
                                    ["../../outputs/2022_and_two_average_years/experimental_run/latest_run/"
                                    ],
@@ -90,7 +92,8 @@ for run_folder in JULES_output_files:
 
     for file in files:
         current = open_dataset(run_folder + file)
-        data_list.append(deepcopy(open_dataset(run_folder + file)))
+        data_list.append(deepcopy(current))
+        current.close()
         file_list.append(file)
         year.append(int(file.split("_")[-1].split(".")[0]))
 
@@ -275,6 +278,12 @@ for i in range(len(JULES_output_data_combined)):
 
 
 # Plot observation data
+axs[0].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
+            observation_data_daily_50[gpp_key].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
+axs[0].plot(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
+            observation_data_daily_50[gpp_key].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
 axs[0].fill_between(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
                     observation_data_daily_lower_percentile[gpp_key].values[:-1],
                     observation_data_daily_upper_percentile[gpp_key].values[:-1],
@@ -285,8 +294,14 @@ axs[0].fill_between(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
                     alpha=0.3, color="black", label=f"Observation {int(lower_percentile*100)}th-{int(upper_percentile*100)}th percentile")
 """axs[0].plot(observation_data_2022.time.values,
             observation_data_2022[gpp_key].values,
-            color="black", label="Observation 2022", linestyle='--', linewidth=2)"""
+            color="black", label="Observation 2022", linestyle='-', linewidth=2)"""
 
+axs[1].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
+            observation_data_daily_50['LE'].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
+axs[1].plot(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
+            observation_data_daily_50['LE'].values[:-1],
+            color="black", label="Observation median", linestyle='-', linewidth=2)
 axs[1].fill_between(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
                     observation_data_daily_lower_percentile['LE'].values[:-1],
                     observation_data_daily_upper_percentile['LE'].values[:-1],
@@ -326,10 +341,10 @@ for i in range(len(JULES_output_data_combined)):
 
 # Add the observation lines to the legend
 legend_labels.append(f"Obs")
-legend_lines.append(plt.Line2D([0], [0], color="black", lw=2, alpha=0.3))
+legend_lines.append(plt.Line2D([0], [0], color="black", lw=2))
 
 legend = axs[0].legend(legend_lines, legend_labels, ncol=1, loc="upper left", frameon = False,
-                       **legend_txt, bbox_to_anchor=(0.995,0.99))
+                       **legend_txt, bbox_to_anchor=(0.83, 0.999))
 
 # Set the x ticks to only show month
 axs[2].xaxis.set_major_formatter(
@@ -359,7 +374,7 @@ axs[1].tick_params(**tick_text)
 axs[2].tick_params(**tick_text)
 
 # Adjust the margins
-plt.subplots_adjust(left = 0.10, right=0.80, top=0.95, bottom=0.15)
+plt.subplots_adjust(left = 0.10, right=0.80, top=0.90, bottom=0.15)
 
 # -- Save the plot --
 plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_average_years_runs.png")
@@ -368,7 +383,7 @@ plt.savefig("../plots/2022_and_two_normal_years/PLC_UK-Ham_2022_and_two_average_
 axs[2].set_xlim([np.datetime64("2021-01-01"), np.datetime64("2023-01-01")])
 
 # Remove the legend
-legend.remove()
+#legend.remove()
 
 # Update the right hand margin now the legend is removed
 plt.subplots_adjust(right=0.95)

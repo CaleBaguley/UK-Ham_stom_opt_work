@@ -114,7 +114,8 @@ for k in range(len(JULES_output_files_sets)):
 
         for file in files:
             current = open_dataset(run_folder + file)
-            data_list.append(deepcopy(open_dataset(run_folder + file)))
+            data_list.append(current)
+            current.close()
             file_list.append(file)
 
             first_year.append(int(file.split("_")[-3]))
