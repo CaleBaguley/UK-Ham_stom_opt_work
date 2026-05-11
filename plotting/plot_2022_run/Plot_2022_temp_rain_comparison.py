@@ -105,14 +105,14 @@ for i in range(len(percentile_pairs)):
         percentile_pairs[i][j] = percentile_pairs[i][j].rolling(window=smooth_window, center=True, min_periods = 1).mean()
 
 # -- Print 2022 data summary --
-print("2022 data summary:")
+print("\n2022 data summary:")
 print("Max temperature: ", observation_data_2022["Tmax"].max())
 print("Min temperature: ", observation_data_2022["Tmin"].min())
 print("Mean temperature: ", observation_data_2022["Tair"].mean())
 print("Total rainfall: ", observation_data_2022["Rainf"].iloc[-1])
 
 # -- Print average year data summary --
-print("Median year data summary:")
+print("\nMedian year data summary:")
 print("Max temperature: ", median_year["Tmax"].max())
 print("Min temperature: ", median_year["Tmin"].min())
 print("Mean temperature: ", median_year["Tair"].mean())
@@ -120,6 +120,81 @@ print(f"Total rainfall: {median_year['Rainf'].iloc[-1]}," +
       f"pm: + {median_year['Rainf'].iloc[-1] - percentile_pairs[2][0]['Rainf'].iloc[-1]:.1f}," +
       f" - {-median_year['Rainf'].iloc[-1] + percentile_pairs[2][1]['Rainf'].iloc[-1]:.1f}"
       )
+
+# -- calculate summer data summary (June, July, August) --
+summer_start = pd.Timestamp("2022-6-1")
+summer_end = pd.Timestamp("2022-9-1") - pd.Timedelta(days=1)
+
+# -- Print 2022 summer data summary --
+print("\n2022 summer data summary:")
+print("Max temperature: ", observation_data_2022.loc[summer_start:summer_end, "Tmax"].max())
+print("Min temperature: ", observation_data_2022.loc[summer_start:summer_end, "Tmin"].min())
+print("Mean temperature: ", observation_data_2022.loc[summer_start:summer_end, "Tair"].mean())
+print("Average daily maximum temperature: ", observation_data_2022.loc[summer_start:summer_end, "Tmax"].mean())
+print("Total rainfall: ", observation_data_2022.loc[summer_start:summer_end, "Rainf"].iloc[-1] -
+      observation_data_2022.loc[summer_start - pd.Timedelta(days=1), "Rainf"]
+      )
+
+# -- Print average year summer data summary --
+# Reduce average years to summer
+observation_data_normal_summer = observation_data_normal_years.loc[(observation_data_normal_years.index.month >= 6)
+                                                                 & (observation_data_normal_years.index.month <  9)]
+
+# Calculate the summer statistics for each year
+max_temperatures = observation_data_normal_summer.resample("YE")["Tmax"].max()
+min_temperatures = observation_data_normal_summer.resample("YE")["Tmin"].min()
+mean_temperatures = observation_data_normal_summer.resample("YE")["Tair"].mean()
+average_daily_max_temperatures = observation_data_normal_summer.resample("YE")["Tmax"].mean()
+total_rainfalls = (observation_data_normal_summer.resample("YE")["Rainf"].last()
+                   - observation_data_normal_summer.resample("YE")["Rainf"].first())
+
+print("\nMedian year summer data summary:")
+print(f"Max temperature: {np.median(max_temperatures)} " +
+      f"pm: + {np.percentile(max_temperatures, 84) - np.median(max_temperatures):.1f}" +
+      f" - {np.median(max_temperatures) - np.percentile(max_temperatures, 16):.1f}"
+      )
+
+print(f"Min temperature: {np.median(min_temperatures)} " +
+      f"pm: + {np.percentile(min_temperatures, 84) - np.median(min_temperatures):.1f}" +
+      f" - {np.median(min_temperatures) - np.percentile(min_temperatures, 16):.1f}"
+      )
+
+print(f"Mean temperature: {np.median(mean_temperatures)} " +
+      f"pm: + {np.percentile(mean_temperatures, 84) - np.median(mean_temperatures):.1f}" +
+      f" - {np.median(mean_temperatures) - np.percentile(mean_temperatures, 16):.1f}"
+      )
+print(f"Average daily maximum temperature: {np.median(average_daily_max_temperatures)} " +
+      f"pm: + {np.percentile(average_daily_max_temperatures, 84) - np.median(average_daily_max_temperatures):.1f}" +
+      f" - {np.median(average_daily_max_temperatures) - np.percentile(average_daily_max_temperatures, 16):.1f}"
+      )
+print(f"Total rainfall: {np.median(total_rainfalls)} " +
+      f"pm: + {np.percentile(total_rainfalls, 84) - np.median(total_rainfalls):.1f}" +
+      f" - {np.median(total_rainfalls) - np.percentile(total_rainfalls, 16):.1f}"
+      )
+
+# 2022 rainfall percentage of median year
+year_2022_rainfall = (observation_data_2022.loc[summer_start:summer_end, "Rainf"].iloc[-1] -
+                      observation_data_2022.loc[summer_start - pd.Timedelta(days=1), "Rainf"])
+year_2022_percentage_rainfall = 100 * year_2022_rainfall / total_rainfalls
+
+
+year_2022_percentage_rainfall_median = np.median(year_2022_percentage_rainfall)
+year_2022_percentage_rainfall_positive_error = (np.percentile(year_2022_percentage_rainfall,84)
+                                                - year_2022_percentage_rainfall_median)
+year_2022_percentage_rainfall_negative_error = (year_2022_percentage_rainfall_median
+                                                - np.percentile(year_2022_percentage_rainfall,16))
+
+
+print("\n2022 rainfall percentage of median year")
+print(f"2022 rainfall was {year_2022_percentage_rainfall_median:.1f} " +
+      f"^ + {year_2022_percentage_rainfall_positive_error:.1f} " +
+      f"_ - {year_2022_percentage_rainfall_negative_error:.1f} % of the median for the period 1999 to 2018")
+
+print(f"precentage reduction in 2022 summer rainfall was {100-year_2022_percentage_rainfall_median:.1f}" +
+      f"^ + {year_2022_percentage_rainfall_positive_error:.1f} " +
+      f"_ - {year_2022_percentage_rainfall_negative_error:.1f} % compared to the period 1999 to 2018")
+
+exit()
 
 # -- Plot the data --
 fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
