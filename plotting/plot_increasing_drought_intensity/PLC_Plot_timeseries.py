@@ -7,6 +7,7 @@ import numpy as np
 import os
 import inspect
 import sys
+import matplotlib.dates as mdates
 
 currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
 parentdir = os.path.dirname(currentdir)
@@ -57,6 +58,13 @@ stress_indicator = ["beta",
                     "wp",
                     "wp",
                     "wp"]
+
+# Plot formatting options
+figsize = (16, 9)
+title_txt  = {'fontname': 'Helvetica Neue', 'fontsize': 32, 'fontweight': 'bold'}
+axis_txt   = {'fontname': 'Helvetica Neue', 'fontsize': 23, 'fontweight': 'bold'}
+legend_txt = {'fontsize': 18}
+tick_text  = {'labelsize': 20}
 
 # Load the observation data
 if observation_file is not None:
