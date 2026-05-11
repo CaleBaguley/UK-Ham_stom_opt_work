@@ -9,6 +9,7 @@ cd ../namelists/namelists_experimental || exit
 
 # -- Run JULES --
 #/Users/jb14389/Desktop/JULES/src/V7.0/V7.4_source/build/bin/jules.exe
+#/Users/jb14389/Desktop/JULES/src/V7.0/StomatalOptimisationDev/build/bin/jules.exe || exit
 /Users/jb14389/Desktop/JULES/src/V7.0/Xylem_imparement/build/bin/jules.exe || exit
 
 # -- Clean up --
