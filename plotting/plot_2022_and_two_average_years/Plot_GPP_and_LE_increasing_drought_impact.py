@@ -96,6 +96,7 @@ def get_yearly_GPP_and_LE_data(file_folder,
     yearly_GPP = []
     yearly_LE = []
     end_of_drought_PLC = []
+    max_drought_PLC = []
 
     for i, current_file in enumerate(file_addresses):
         current_data = open_dataset(os.path.join(file_folder, current_file))
@@ -121,14 +122,17 @@ def get_yearly_GPP_and_LE_data(file_folder,
         timestep = current_data.time.values[1] - current_data.time.values[0]
         timestep = timestep.astype("timedelta64[s]").astype(int)
 
-        # Grab PLC at the end of the drought year (2022)
+        # Grab max drought year PLC and PLC at the end of the drought year (2022)
         if current_data.keys().__contains__(PLC_key):
+            # Get the maximum PLC of the drought year
+            current_data_drought_year = current_data.sel(time=slice('2022-01-01', '2022-12-31'))
+            max_drought_PLC.append(deepcopy(current_data_drought_year[PLC_key].max(dim='time').values))
+
             # Select the last day of 2022
             current_data_drought_year_final_day = current_data.sel(time=slice('2022-12-31', '2022-12-31'))
             end_of_drought_PLC.append(deepcopy(current_data_drought_year_final_day[PLC_key].max(dim='time').values))
-            #print(f" End of drought year PLC for file {current_file}: {end_of_drought_PLC[-1]}")
         else:
-            number_of_years = len(current_data[latent_heat_key].groupby("time.year"))
+            max_drought_PLC.append(-1)
             end_of_drought_PLC.append(-1)
 
         # Convert GPP from kgC m-2 s-1 to gC m-2 timestep-1
@@ -148,7 +152,7 @@ def get_yearly_GPP_and_LE_data(file_folder,
         # Close the dataset
         current_data.close()
 
-    return np.asarray(yearly_GPP), np.asarray(yearly_LE), np.asarray(run_years), np.asarray(end_of_drought_PLC)
+    return np.asarray(yearly_GPP), np.asarray(yearly_LE), np.asarray(run_years), np.asarray(end_of_drought_PLC), np.asarray(max_drought_PLC)
 
 # -- Get the differences in observed LE between 2022 and the non-drought years --
 observed_fluxes_average_years = pd.read_csv(observed_fluxes_average_year_files, parse_dates=['time'])
@@ -176,10 +180,10 @@ observed_change_in_flux_2022_percentage = (observed_change_in_flux_2022 / observ
 
 print("Observed LE change in 2022 compared to average years:")
 print(f" Change in LE: {np.median(observed_change_in_flux_2022):.2f} W m^-2" +
-      f" pm: +{np.percentile(observed_change_in_flux_2022, 64) - np.median(observed_change_in_flux_2022):.2f} " +
+      f" pm: +{np.percentile(observed_change_in_flux_2022, 84) - np.median(observed_change_in_flux_2022):.2f} " +
       f"-{np.median(observed_change_in_flux_2022) - np.percentile(observed_change_in_flux_2022, 16):.2f} W m^-2")
 print(f" Change in LE: {np.median(observed_change_in_flux_2022_percentage):.2f} %" +
-      f" pm: +{np.percentile(observed_change_in_flux_2022_percentage, 64) - np.median(observed_change_in_flux_2022_percentage):.2f} " +
+      f" pm: +{np.percentile(observed_change_in_flux_2022_percentage, 84) - np.median(observed_change_in_flux_2022_percentage):.2f} " +
       f"-{np.median(observed_change_in_flux_2022_percentage) - np.percentile(observed_change_in_flux_2022_percentage, 16):.2f} %")
 
 # -- Get the differences in GPP and LE between the drought and non-drought runs --
@@ -191,6 +195,7 @@ model_drought_differences_LE  = []
 model_drought_percentage_differences_GPP = []
 model_drought_percentage_differences_LE  = []
 
+model_drought_max_PLCs = []
 model_drought_end_of_year_PLCs = []
 
 model_average_run_years = []
@@ -200,7 +205,7 @@ for model_index in range(len(JULES_drought_output_files_sets)):
 
     # -- Process the non-drought runs --
     print(" Processing non-drought runs...")
-    average_yearly_GPP, average_yearly_LE, average_run_years, __ = get_yearly_GPP_and_LE_data(
+    average_yearly_GPP, average_yearly_LE, average_run_years, __, __ = get_yearly_GPP_and_LE_data(
         JULES_average_year_output_files[model_index],
         gpp_key,
         latent_heat_key,
@@ -218,13 +223,14 @@ for model_index in range(len(JULES_drought_output_files_sets)):
     drought_percentage_differences_GPP = []
     drought_percentage_differences_LE = []
 
+    drought_max_PLC = []
     drought_end_of_year_PLCs = []
 
     for drought_run_index in range(len(drought_run_labels)):
         print(f"  Processing drought run: {drought_run_labels[drought_run_index]}")
 
         print("   Getting yearly GPP and LE data...")
-        yearly_GPP, yearly_LE, run_years, end_of_year_PLC = get_yearly_GPP_and_LE_data(
+        yearly_GPP, yearly_LE, run_years, end_of_year_PLC, max_drought_year_PLC = get_yearly_GPP_and_LE_data(
             JULES_drought_output_files_sets[model_index][drought_run_index],
             gpp_key,
             latent_heat_key,
@@ -265,6 +271,7 @@ for model_index in range(len(JULES_drought_output_files_sets)):
         drought_percentage_differences_GPP.append(deepcopy(current_drought_run_difference_GPP))
         drought_percentage_differences_LE.append(deepcopy(current_drought_run_difference_LE))
 
+        drought_max_PLC.append(max_drought_year_PLC)
         drought_end_of_year_PLCs.append(end_of_year_PLC)
 
     # -- Store the data --
@@ -276,6 +283,7 @@ for model_index in range(len(JULES_drought_output_files_sets)):
 
     model_average_run_years.append(deepcopy(average_run_years))
 
+    model_drought_max_PLCs.append(deepcopy(drought_max_PLC))
     model_drought_end_of_year_PLCs.append(deepcopy(drought_end_of_year_PLCs))
 
 model_drought_differences_GPP = np.asarray(model_drought_differences_GPP)
@@ -284,6 +292,7 @@ model_drought_differences_LE = np.asarray(model_drought_differences_LE)
 model_drought_percentage_differences_GPP = np.asarray(model_drought_percentage_differences_GPP)
 model_drought_percentage_differences_LE = np.asarray(model_drought_percentage_differences_LE)
 
+model_drought_max_PLCs = np.asarray(model_drought_max_PLCs)
 model_drought_end_of_year_PLCs = np.asarray(model_drought_end_of_year_PLCs)
 
 # -- Plot the data --
@@ -519,6 +528,15 @@ axs[1, 1].set_xticks([0,1,2, 4,5,6, 8,9,10, 12,13,14],
                       "2022", "half\nrainfall", "quarter\nrainfall"],
                      rotation = 'vertical')
 
+# Update y range
+yrange_min, yrange_max = axs[0,1].get_ylim()
+yrange_min = -16.
+axs[0,1].set_ylim(yrange_min, yrange_max)
+
+yrange_min, yrange_max = axs[1,1].get_ylim()
+yrange_min = -14.
+axs[1,1].set_ylim(yrange_min, yrange_max)
+
 # Add model labels
 axs_1_0_plt_range = axs[1, 0].get_ylim()[1] - axs[1, 0].get_ylim()[0]
 axs_1_1_plt_range = axs[1, 1].get_ylim()[1] - axs[1, 1].get_ylim()[0]
@@ -527,7 +545,7 @@ for model_index in range(len(model_labels_multi_line)):
     axs[1, 0].text(model_index*4 + 1, axs[1, 0].get_ylim()[0] - axs_1_0_plt_range * 0.25,
                    model_labels_multi_line[model_index],
                    ha='center', va='top', fontsize=10)
-    axs[1, 1].text(model_index*4 + 1, axs[1, 1].get_ylim()[0] - axs_1_1_plt_range * 0.24,
+    axs[1, 1].text(model_index*4 + 1, axs[1, 1].get_ylim()[0] - axs_1_1_plt_range * 0.22,
                    model_labels_multi_line[model_index],
                    ha='center', va='top', fontsize=10)
 
@@ -566,35 +584,41 @@ for model_index in range(len(model_labels)):
         for i, label in enumerate(["Drought year", "Post drought year"]):
             current_data = model_drought_differences_GPP[model_index, drought_run_index, :, i+1].flatten()
             print(f"  {label} GPP difference median: {np.median(current_data):.4f} gC m^-2" +
-                  f" pm: +{np.percentile(current_data, 64) - np.median(current_data):.1}" +
+                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.1}")
 
         # GPP percentage differences
         for i, label in enumerate(["Drought year", "Post drought year"]):
             current_data = model_drought_percentage_differences_GPP[model_index, drought_run_index, :, i+1].flatten()
             print(f"  {label} GPP percentage difference median: {np.median(current_data):.2f} %" +
-                  f" pm: +{np.percentile(current_data, 64) - np.median(current_data):.1f}" +
+                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1f}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.1f}")
 
         # LE differences
         for i, label in enumerate(["Drought year", "Post drought year"]):
             current_data = model_drought_differences_LE[model_index, drought_run_index, :, i+1].flatten()
             print(f"  {label} LE difference median: {np.median(current_data):.4f} W m^-2" +
-                  f" pm: +{np.percentile(current_data, 64) - np.median(current_data):.1}" +
+                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.1}")
 
         # LE percentage differences
         for i, label in enumerate(["Drought year", "Post drought year"]):
             current_data = model_drought_percentage_differences_LE[model_index, drought_run_index, :, i+1].flatten()
             print(f"  {label} LE percentage difference median: {np.median(current_data):.4f} %" +
-                  f" pm: +{np.percentile(current_data, 64) - np.median(current_data):.1}" +
+                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.1}")
 
+        # PLC
         for i, label in enumerate(["Drought year"]):
+            current_data = model_drought_max_PLCs[model_index][drought_run_index].flatten()
+            print(f"  {label} mean maximum PLC: {np.median(current_data):.2f} %" +
+                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.2f}" +
+                  f" -{np.median(current_data) - np.percentile(current_data, 16):.2f} %")
+
             current_data = model_drought_end_of_year_PLCs[model_index][drought_run_index].flatten()
-            print(f"  {label} end of year PLC mean: {np.mean(current_data):.2f} %" +
-                  f" pm: +{np.percentile(current_data, 64) - np.mean(current_data):.2f}" +
-                  f" -{np.mean(current_data) - np.percentile(current_data, 16):.2f} %")
+            print(f"  {label} end of year PLC mean: {np.median(current_data):.2f} %" +
+                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.2f}" +
+                  f" -{np.median(current_data) - np.percentile(current_data, 16):.2f} %")
 
         print("")
 
