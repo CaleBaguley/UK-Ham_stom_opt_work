@@ -10,7 +10,7 @@ import copy as cp
 
 # -- Variables -- #
 keep_run_files = False
-keep_run_output_files = False
+keep_run_output_files = True
 
 # Master namelist folder
 namelist_folder = "../../namelists/namelists_xylem_impairment_kmax/"
@@ -21,9 +21,9 @@ namelist = ['jules_pftparm', 'jules_pftparm', 'jules_pftparm']
 variable_name = ['ximpair_leaf_weight_io', 'ximpair_new_kmax_weight_io', 'ximpair_threshold_fraction_io']
 
 # Variable_values
-leaf_weight = np.linspace(0., 1., 21, endpoint=True)
-kmax_weight = np.linspace(0., 1., 21, endpoint=True)
-threshold_fraction = np.linspace(0., 0.2, 11, endpoint=True)
+leaf_weight = np.linspace(0., 1., 11, endpoint=True)
+kmax_weight = np.linspace(0., 0.1, 11, endpoint=True)
+threshold_fraction = np.linspace(0., 0.1, 11, endpoint=True)
 
 # JULES executable address
 JULES_executable_address = "/Users/jb14389/Desktop/JULES/src/V7.0/Xylem_imparement/build/bin/jules.exe"
@@ -69,7 +69,7 @@ output_profile = read_variable("tmp/output.nml",
 if os.path.exists(output_address + "/" + output_csv):
     os.remove(output_address + "/" + output_csv)
 with open(output_address + "/" + output_csv, "w") as file:
-    file.write("run_id, leaf_weight, kmax_weight, k_threshold, plc (%), run_time (s)\n")
+    file.write("run_id, leaf_weight, kmax_weight, k_threshold, maximum PLC (%), final PLC (%), run_time (s)\n")
 
 # -- Run JULES -- #
 # loop over variable value combinations
@@ -95,22 +95,25 @@ for i, values in enumerate(variable_values):
 
     # Run JULES
     run_time = time()
-    run_JULES(JULES_executable_address,
+    '''run_JULES(JULES_executable_address,
               "tmp/",
-              terminal_output_address=f"{output_address}/{current_run_id}.out")
+              terminal_output_address=f"{output_address}/{current_run_id}.out")'''
+    run_JULES(JULES_executable_address,
+              "tmp/")
     run_time = time() - run_time
 
     # Open the output file and read last plc value
     print(f"Reading output file: {output_address}/{current_run_id}.{output_profile}.nc")
     run_data = open_dataset(output_address + "/" + current_run_id + "." + output_profile + ".nc")
 
-    # Read the last plc value for pft = 1
-    plc = max(run_data["PLC_pft"].isel(pft = 0).values.flatten())
+    # Read the maximum PLC for the first pft
+    maximum_plc = max(run_data["PLC_pft"].isel(pft = 0).values.flatten())
+    final_plc = run_data["PLC_pft"].isel(pft = 0).values[-1]
 
     # Save to csv
-    print(f"Saving to csv: {current_run_id}, {values[0]}, {values[1]}, {values[0]}, {plc}, {run_time}")
+    print(f"Saving to csv: {current_run_id}, {values[0]}, {values[1]}, {values[0]}, {maximum_plc}, {final_plc}, {run_time}")
     with open(output_address + "/" + output_csv, "a") as file:
-        file.write(f"{current_run_id}, {values[0]}, {values[1]}, {values[2]}, {plc}, {run_time}\n")
+        file.write(f"{current_run_id}, {values[0]}, {values[1]}, {values[2]}, {maximum_plc}, {run_time}\n")
 
     # Clean dump, output and results files
     print(f"Cleaning up files")
