@@ -3,7 +3,7 @@ file='/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/UK-Ham_
 /
 &jules_soil_props
 const_z=.true.,
-file='/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/UK-Ham_soils.txt',
+file='/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/UK-Ham_soils_experimental.txt',
 nvars=9,
 tpl_name=9*'',
 use_file=9*.true.,

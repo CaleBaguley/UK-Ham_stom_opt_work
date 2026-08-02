@@ -1,6 +1,3 @@
-from email.policy import default
-
-from scipy.stats import alpha
 from xarray import open_dataset, concat
 from copy import deepcopy
 import matplotlib.pyplot as plt
@@ -34,10 +31,10 @@ psi_leaf_key = "psi_leaf_pft"
 PLC_key = "PLC_pft"
 
 # Plot settings
-smoothing_window = 4
+smoothing_window = 1
 
-lower_percentile = 0.16
-upper_percentile = 0.84
+lower_percentile = 0. #0.16
+upper_percentile = 1. #0.84
 
 # Plot formatting options
 figsize = (16, 9)

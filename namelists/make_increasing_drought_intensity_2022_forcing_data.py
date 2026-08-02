@@ -11,7 +11,7 @@ output_address = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/
 
 other_years_range = [2011, 2018]
 
-num_years = 3
+num_years = 7
 
 no_spring_rainfall = True  # If True, sets spring rainfall (March, April, May) to 0 in the drought years
 
@@ -51,8 +51,8 @@ for i in range(num_years):
 # Sort the data by time
 run_years_data = run_years_data.sortby('time')
 
-"""plt.plot(run_years_data['time'], run_years_data['Precip'][:, 0, 0], label='Precipitation', color='blue')
-plt.show()"""
+plt.plot(run_years_data['time'], run_years_data['Precip'][:, 0, 0], label='Precipitation', color='blue')
+plt.show()
 
 # save the data
 print(f"Saving data for increasing drought intensity.")

@@ -36,7 +36,7 @@ PLC_key = "PLC_pft"
 # Plot settings
 smoothing_window = 4
 
-years_plotted = 3
+years_plotted = 5
 
 # Plot formatting options
 figsize = (16, 9)
@@ -326,7 +326,7 @@ for i in range(len(JULES_output_data)):
 axs[0].set_xlim([np.datetime64("2022-01-01"), np.datetime64(f"{2022 + years_plotted}-01-01")])
 
 # Set y range
-axs[2].set_ylim([-2.5, 0.1])
+axs[2].set_ylim([-5., 0.1])
 
 # Remove hspace
 plt.subplots_adjust(hspace=0.0)
@@ -371,7 +371,7 @@ axs[2].set_xticklabels(current_x_ticks_labels, **axis_txt)
 # set the x-axis label
 axs[2].set_xlabel('')
 text_instances = []
-text_instances.append(plt.text(0.17, -0.21, '2022',
+'''text_instances.append(plt.text(0.17, -0.21, '2022',
                                ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
                       )
 text_instances.append(plt.text(0.50, -0.21, 'Half rainfall',
@@ -379,7 +379,7 @@ text_instances.append(plt.text(0.50, -0.21, 'Half rainfall',
                       )
 text_instances.append(plt.text(0.83, -0.21, 'Quarter rainfall',
                                ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
-                      )
+                      )'''
 
 # Set the tick parameters
 axs[0].tick_params(**tick_text)
@@ -390,6 +390,11 @@ if uses_beta_indicator:
 
 # Adjust the margins
 plt.subplots_adjust(left = 0.10, right=0.90, top=0.90, bottom=0.15)
+
+# Add subfigure labels
+axs[0].text(0.005, 0.87, '(a)', transform=axs[0].transAxes, **axis_txt)
+axs[1].text(0.005, 0.87, '(b)', transform=axs[1].transAxes, **axis_txt)
+axs[2].text(0.005, 0.65, '(c)', transform=axs[2].transAxes, **axis_txt)
 
 # -- Save the plot --
 plt.savefig("../plots/increasing_drought_intensity/Flux_Results.png")
@@ -458,8 +463,8 @@ for i in range(1, len(labels)):
     legend_labels.append(labels[i])
     legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], lw=line_width))
 
-legend = axs.legend(legend_lines, legend_labels, ncol=len(legend_labels), loc="upper left", frameon = False,
-                    **legend_txt, bbox_to_anchor=(0.0, 1.2))
+'''legend = axs.legend(legend_lines, legend_labels, ncol=len(legend_labels), loc="upper left", frameon = False,
+                    **legend_txt, bbox_to_anchor=(0.0, 1.2))'''
 
 plt.savefig("../plots/increasing_drought_intensity/PLC_results.png")
 

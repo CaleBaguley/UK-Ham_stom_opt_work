@@ -115,7 +115,7 @@ for col in le_cols:
 Combined_data = Combined_data.dropna(dim="time", how="any")
 
 # Clculate GPP for each year
-Combined_data_yearly = Combined_data.resample(time='1Y').sum()
+Combined_data_yearly = Combined_data.resample(time='1YE').sum()
 print("Yearly GPP values (gC m-2 day-1):")
 years = np.arange(2011, 2018)
 for i, label in enumerate(labels):

@@ -303,11 +303,11 @@ for k in range(len(JULES_output_files_sets)):
                             total_LE_diff.append(total_LE[i].sel(year=year).values[l] - total_LE[0].sel(year=year).values[m])
                             break
 
-                print(f"Mean total GPP difference: {np.mean(total_gpp_diff):.2g} gC m-2")
-                print(f"STD total GPP difference:  {np.std (total_gpp_diff):.2g} gC m-2")
+                print(f"Mean total GPP difference: {np.mean(total_gpp_diff)/365:.2g} gC m-2 day-1")
+                print(f"STD total GPP difference:  {np.std (total_gpp_diff)/365:.2g} gC m-2 day-1")
 
-                print(f"Mean: {365*np.mean(JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
-                print(f"STD : {365*np.std (JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
+                #print(f"Mean: {365*np.mean(JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
+                #print(f"STD : {365*np.std (JULES_output_data_combined[i][gpp_key + '_diff'].sel(time=str(year)).values):.2g}")
 
                 print(f"Mean total LE difference: {np.mean(total_LE_diff):.2g} W m-2")
                 print(f"STD total LE difference:  {np.std (total_LE_diff):.2g} W m-2")

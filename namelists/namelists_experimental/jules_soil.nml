@@ -22,6 +22,6 @@ soilhc_method=2,
 zsmc=1.0,
 zst=1.0,
 l_bound_soil_wp=.true.,
-l_ds_correction_io = .false.,.false.,.False.,.True.,.True.,.True.,
-!!ds_psi = -5e6
+l_ds_correction_io = .false.,.false.,.false.,.true.,.true.,.true.,
+ds_psi = -609032185.8
 /

@@ -30,7 +30,7 @@ def run_input_handeling(argv,
                                              ],
                         experimental_label = ["Experimental run"
                                               ],
-                        experimental_colour = ["black"
+                        experimental_colour = ["grey"
                                               ],
                         plot_SOX_run = True,
                         plot_experimental_run=True,

@@ -88,7 +88,7 @@ kmax_pft_io = 5*0.5e-9,
 P50_io = 5*-4.74e6 !! 5*-2.83e6,
 P88_io = 5*-5.51e6 !! 5*-3.41e6,
 leaf_crit_io = 5*0.1,
-ximpair_leaf_weight_io = 5*0.4,
-ximpair_new_kmax_weight_io = 5*0.01,
-ximpair_threshold_fraction_io = 5*0.03
+ximpair_leaf_weight_io = 5*0.5,
+ximpair_new_kmax_weight_io = 5*0.04,
+ximpair_threshold_fraction_io = 5*0.04
 /

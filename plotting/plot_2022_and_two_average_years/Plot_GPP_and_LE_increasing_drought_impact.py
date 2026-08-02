@@ -24,8 +24,8 @@ Vegitation_transpiration_key = "TVeg"
 transpiration_key = "Transpiration"
 
 # Labels
-model_labels = ["base JULES", "profit max", "kmax impairment", "whole trunk impairment"]
-model_labels_multi_line = ["base\nJULES", "profit\nmax", "kmax\nimpairment", "whole trunk\nimpairment"]
+model_labels = ["CTRL", "Profit-max", "$k_{max}$-impaired", "Trunk-impaired"]
+model_labels_multi_line = ["CTRL", "Profit-\nmax", "$k_{max}$-\nimpaired", "Trunk-\nimpaired"]
 drought_run_labels = ["2022 drought", "Half 2022 rainfall drought", "Quarter 2022 rainfall drought"]
 
 # Plot settings
@@ -60,7 +60,7 @@ JULES_average_year_output_files = ['../../outputs/three_average_years/Base_JULES
                                   ]
 
 observed_fluxes_average_year_files = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.csv"
-observed_fluxes_2022_files = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_2022.csv"
+observed_fluxes_2022_files = "~/Desktop/JULES/data/Alice_Holt/data/2022_Observed_LE_GPP.csv"
 
 def get_years_from_filenames(file_list):
     years = []
@@ -154,40 +154,90 @@ def get_yearly_GPP_and_LE_data(file_folder,
 
     return np.asarray(yearly_GPP), np.asarray(yearly_LE), np.asarray(run_years), np.asarray(end_of_drought_PLC), np.asarray(max_drought_PLC)
 
-# -- Get the differences in observed LE between 2022 and the non-drought years --
+# -- Get the differences in observed LE and GPP between 2022 and the non-drought years --
 observed_fluxes_average_years = pd.read_csv(observed_fluxes_average_year_files, parse_dates=['time'])
 observed_fluxes_2022 = pd.read_csv(observed_fluxes_2022_files, parse_dates=['DateTime'])
 
 # Rename the time column in the 2022 data to match the average years data
 observed_fluxes_2022 = observed_fluxes_2022.rename(columns={"DateTime": "time"})
 
+# Convert the 2022 GPP from umolC m-2 s-1 to gC m-2 timestep-1
+observed_fluxes_average_years['GPP'] = observed_fluxes_average_years['GPP'] * (10**-6) * 12 * (60*30)
+observed_fluxes_2022['GPP'] = observed_fluxes_2022['GPP'] * (10**-6) * 12 * (60*30)
+
 # Calculate yearly GPP and LE for the average years
 observed_fluxes_average_years['year'] = observed_fluxes_average_years['time'].dt.year
 observed_average_years_flux = observed_fluxes_average_years.groupby('year')[['GPP', 'LE']].sum()
 observed_average_years_flux['LE'] = observed_fluxes_average_years.groupby('year')[['LE']].mean()
 
-# Calculate LE for 2022
+# Calculate GPP and LE for 2022
 observed_fluxes_2022['year'] = observed_fluxes_2022['time'].dt.year
-observed_2022_flux = observed_fluxes_2022.groupby('year')['LE'].mean()
+observed_2022_flux = observed_fluxes_2022.groupby('year')[['GPP', 'LE']].sum()
+observed_2022_flux['LE'] = observed_fluxes_2022.groupby('year')['LE'].mean()
 
 # Reduce average years to selected range
 observed_average_years_flux = observed_average_years_flux[(observed_average_years_flux.index >= 1999) &
                                                           (observed_average_years_flux.index <= 2018)]
 
+# Reduce 2022 data to 2022
+print(observed_average_years_flux)
+print(observed_2022_flux)
+observed_2023_flux = observed_2022_flux[(observed_2022_flux.index == 2023)]
+observed_2022_flux = observed_2022_flux[(observed_2022_flux.index == 2022)]
+
+# Calculate change in GPP between 2022 and average years
+observed_change_in_GPP_flux_2022 = observed_2022_flux['GPP'].values[0] - observed_average_years_flux['GPP'].values
+observed_change_in_GPP_flux_2022_percentage = (observed_change_in_GPP_flux_2022 / observed_average_years_flux['GPP'].values) * 100
+
+observed_change_in_GPP_flux_2023 = observed_2023_flux['GPP'].values[0] - observed_average_years_flux['GPP'].values
+observed_change_in_GPP_flux_2023_percentage = (observed_change_in_GPP_flux_2023 / observed_average_years_flux['GPP'].values) * 100
+
+
+print("Observed GPP change in 2022 compared to average years:")
+print(f" Change in LE: {np.median(observed_change_in_GPP_flux_2022):.2f} W m^-2" +
+      f" pm: +{np.percentile(observed_change_in_GPP_flux_2022, 84) - np.median(observed_change_in_GPP_flux_2022):.2f} " +
+      f"-{np.median(observed_change_in_GPP_flux_2022) - np.percentile(observed_change_in_GPP_flux_2022, 16):.2f} W m^-2")
+print(f" Change in LE: {np.median(observed_change_in_GPP_flux_2022_percentage):.2f} %" +
+      f" pm: +{np.percentile(observed_change_in_GPP_flux_2022_percentage, 84) - np.median(observed_change_in_GPP_flux_2022_percentage):.2f} " +
+      f"-{np.median(observed_change_in_GPP_flux_2022_percentage) - np.percentile(observed_change_in_GPP_flux_2022_percentage, 16):.2f} %")
+
+print("Observed GPP change in 2023 compared to average years:")
+print(f" Change in LE: {np.median(observed_change_in_GPP_flux_2023):.2f} W m^-2" +
+      f" pm: +{np.percentile(observed_change_in_GPP_flux_2023, 84) - np.median(observed_change_in_GPP_flux_2023):.2f} " +
+      f"-{np.median(observed_change_in_GPP_flux_2023) - np.percentile(observed_change_in_GPP_flux_2023, 16):.2f} W m^-2")
+print(f" Change in LE: {np.median(observed_change_in_GPP_flux_2023_percentage):.2f} %" +
+      f" pm: +{np.percentile(observed_change_in_GPP_flux_2023_percentage, 84) - np.median(observed_change_in_GPP_flux_2023_percentage):.2f} " +
+      f"-{np.median(observed_change_in_GPP_flux_2023_percentage) - np.percentile(observed_change_in_GPP_flux_2023_percentage, 16):.2f} %")
+
+
 # Calculate change in LE between 2022 and average years
-observed_change_in_flux_2022 = observed_2022_flux.values[0] - observed_average_years_flux['LE'].values
-observed_change_in_flux_2022_percentage = (observed_change_in_flux_2022 / observed_average_years_flux['LE'].values) * 100
+observed_change_in_LE_flux_2022 = observed_2022_flux['LE'].values[0] - observed_average_years_flux['LE'].values
+observed_change_in_LE_flux_2022_percentage = (observed_change_in_LE_flux_2022 / observed_average_years_flux['LE'].values) * 100
+
+observed_change_in_LE_flux_2023 = observed_2023_flux['LE'].values[0] - observed_average_years_flux['LE'].values
+observed_change_in_LE_flux_2023_percentage = (observed_change_in_LE_flux_2023 / observed_average_years_flux['LE'].values) * 100
 
 print("Observed LE change in 2022 compared to average years:")
-print(f" Change in LE: {np.median(observed_change_in_flux_2022):.2f} W m^-2" +
-      f" pm: +{np.percentile(observed_change_in_flux_2022, 84) - np.median(observed_change_in_flux_2022):.2f} " +
-      f"-{np.median(observed_change_in_flux_2022) - np.percentile(observed_change_in_flux_2022, 16):.2f} W m^-2")
-print(f" Change in LE: {np.median(observed_change_in_flux_2022_percentage):.2f} %" +
-      f" pm: +{np.percentile(observed_change_in_flux_2022_percentage, 84) - np.median(observed_change_in_flux_2022_percentage):.2f} " +
-      f"-{np.median(observed_change_in_flux_2022_percentage) - np.percentile(observed_change_in_flux_2022_percentage, 16):.2f} %")
+print(f" Change in LE: {np.median(observed_change_in_LE_flux_2022):.2f} W m^-2" +
+      f" pm: +{np.percentile(observed_change_in_LE_flux_2022, 84) - np.median(observed_change_in_LE_flux_2022):.2f} " +
+      f"-{np.median(observed_change_in_LE_flux_2022) - np.percentile(observed_change_in_LE_flux_2022, 16):.2f} W m^-2")
+print(f" Change in LE: {np.median(observed_change_in_LE_flux_2022_percentage):.2f} %" +
+      f" pm: +{np.percentile(observed_change_in_LE_flux_2022_percentage, 84) - np.median(observed_change_in_LE_flux_2022_percentage):.2f} " +
+      f"-{np.median(observed_change_in_LE_flux_2022_percentage) - np.percentile(observed_change_in_LE_flux_2022_percentage, 16):.2f} %")
+
+print("Observed LE change in 2023 compared to average years:")
+print(f" Change in LE: {np.median(observed_change_in_LE_flux_2023):.2f} W m^-2" +
+      f" pm: +{np.percentile(observed_change_in_LE_flux_2023, 84) - np.median(observed_change_in_LE_flux_2023):.2f} " +
+      f"-{np.median(observed_change_in_LE_flux_2023) - np.percentile(observed_change_in_LE_flux_2023, 16):.2f} W m^-2")
+print(f" Change in LE: {np.median(observed_change_in_LE_flux_2023_percentage):.2f} %" +
+      f" pm: +{np.percentile(observed_change_in_LE_flux_2023_percentage, 84) - np.median(observed_change_in_LE_flux_2023_percentage):.2f} " +
+      f"-{np.median(observed_change_in_LE_flux_2023_percentage) - np.percentile(observed_change_in_LE_flux_2023_percentage, 16):.2f} %")
 
 # -- Get the differences in GPP and LE between the drought and non-drought runs --
 print("Calculating drought impacts on GPP and LE...")
+
+model_drought_GPP = []
+model_drought_LE  = []
 
 model_drought_differences_GPP = []
 model_drought_differences_LE  = []
@@ -217,6 +267,10 @@ for model_index in range(len(JULES_drought_output_files_sets)):
 
     # -- Process the drought runs --
     print(" Processing drought runs...")
+
+    drought_GPP = []
+    drought_LE  = []
+
     drought_differences_GPP = []
     drought_differences_LE = []
 
@@ -239,6 +293,10 @@ for model_index in range(len(JULES_drought_output_files_sets)):
             Canopy_evaporation_key,
             Vegitation_transpiration_key
         )
+
+        # Store the yearly GPP and LE for the drought runs
+        drought_GPP.append(deepcopy(yearly_GPP))
+        drought_LE.append(deepcopy(yearly_LE))
 
         print("   Calculating differences...")
         # Make coppy of the average year data to calculate the differences
@@ -275,6 +333,9 @@ for model_index in range(len(JULES_drought_output_files_sets)):
         drought_end_of_year_PLCs.append(end_of_year_PLC)
 
     # -- Store the data --
+    model_drought_GPP.append(deepcopy(drought_GPP))
+    model_drought_LE.append(deepcopy(drought_LE))
+
     model_drought_differences_GPP.append(deepcopy(drought_differences_GPP))
     model_drought_differences_LE.append(deepcopy(drought_differences_LE))
 
@@ -285,6 +346,10 @@ for model_index in range(len(JULES_drought_output_files_sets)):
 
     model_drought_max_PLCs.append(deepcopy(drought_max_PLC))
     model_drought_end_of_year_PLCs.append(deepcopy(drought_end_of_year_PLCs))
+
+# Convert lists to arrays
+model_drought_GPP = np.asarray(model_drought_GPP)
+model_drought_LE = np.asarray(model_drought_LE)
 
 model_drought_differences_GPP = np.asarray(model_drought_differences_GPP)
 model_drought_differences_LE = np.asarray(model_drought_differences_LE)
@@ -304,32 +369,33 @@ for drought_run_index in range(len(drought_run_labels)):
 
     print("  Plot differences...")
     # Create figure
-    fig, axs = plt.subplots(2, 2, figsize=fig_size, sharex='col', width_ratios = [1 + len(model_labels), len(model_labels)])
+    fig, axs = plt.subplots(2, 2, figsize=fig_size, sharex = 'col', sharey = 'row')#, width_ratios = [1 + len(model_labels), len(model_labels)])
 
     # Plot GPP differences
-    axs[0, 0].boxplot([model_drought_differences_GPP[i, drought_run_index, :, 1] for i in range(len(model_labels))],
-                      widths=0.6, positions= [2 + i for i in range(len(model_labels))])
-    axs[0, 1].boxplot([model_drought_differences_GPP[i, drought_run_index, :, 2] for i in range(len(model_labels))],
+    axs[0, 0].boxplot([observed_change_in_GPP_flux_2022] +
+                      [model_drought_differences_GPP[i, drought_run_index, :, 1] for i in range(len(model_labels))],
+                      widths=0.6)
+    axs[0, 1].boxplot([observed_change_in_GPP_flux_2023] +
+                      [model_drought_differences_GPP[i, drought_run_index, :, 2] for i in range(len(model_labels))],
                       widths=0.6)
 
     # Plot LE differences
-    axs[1, 0].boxplot([observed_change_in_flux_2022] +
+    axs[1, 0].boxplot([observed_change_in_LE_flux_2022] +
                       [model_drought_differences_LE[i, drought_run_index, :, 1] for i in range(len(model_labels))],
                       widths=0.6)
-    axs[1, 1].boxplot([model_drought_differences_LE[i, drought_run_index, :, 2] for i in range(len(model_labels))],
+    axs[1, 1].boxplot([observed_change_in_LE_flux_2023] +
+                      [model_drought_differences_LE[i, drought_run_index, :, 2] for i in range(len(model_labels))],
                       widths=0.6)
 
     # Set titles and labels
     axs[0, 0].set_ylabel("GPP difference (gC m$^{-2}$)")
-    axs[0, 1].set_ylabel("GPP difference (gC m$^{-2}$)")
     axs[1, 0].set_ylabel("Latent energy difference (W m$^{-2}$)")
-    axs[1, 1].set_ylabel("Latent energy difference (W m$^{-2}$)")
 
     axs[0, 0].set_title(f"{drought_run_labels[drought_run_index]} impact")
     axs[0, 1].set_title("Post drought year impact")
 
     axs[1, 0].set_xticks([1, 2, 3, 4, 5], ["observed"] + model_labels_multi_line)
-    axs[1, 1].set_xticks([1, 2, 3, 4], model_labels_multi_line)
+    axs[1, 1].set_xticks([1, 2, 3, 4, 5], ["observed"] + model_labels_multi_line)
 
     # Add horizontal lines at zero
     axs[0, 0].axhline(0, color='black', linestyle='--', linewidth=0.8)
@@ -338,7 +404,7 @@ for drought_run_index in range(len(drought_run_labels)):
     axs[1, 1].axhline(0, color='black', linestyle='--', linewidth=0.8)
 
     # Remove vertical space between subplots
-    plt.subplots_adjust(hspace=0., wspace=0.2)
+    plt.subplots_adjust(hspace=0., wspace=0)
 
     plt.savefig(f"../Plots/2022_and_two_normal_years/GPP_and_LE_{drought_run_labels[drought_run_index].replace(' ', '_')}_impact_boxplots.png",
                 dpi=300,
@@ -348,32 +414,35 @@ for drought_run_index in range(len(drought_run_labels)):
 
     print("  Plot percentage differences...")
     # Create figure
-    fig, axs = plt.subplots(2, 2, figsize=fig_size, sharex='col', width_ratios = [1 + len(model_labels), len(model_labels)])
+    fig, axs = plt.subplots(2, 2, figsize=fig_size, sharex = 'col', sharey = True)#, width_ratios = [1 + len(model_labels), len(model_labels)])
 
     # Plot GPP differences
-    axs[0, 0].boxplot([model_drought_percentage_differences_GPP[i, drought_run_index, :, 1] for i in range(len(model_labels))],
-                      widths=0.6, positions= [2 + i for i in range(len(model_labels))])
-    axs[0, 1].boxplot([model_drought_percentage_differences_GPP[i, drought_run_index, :, 2] for i in range(len(model_labels))],
+    axs[0, 0].boxplot([observed_change_in_GPP_flux_2022_percentage] +
+                      [model_drought_percentage_differences_GPP[i, drought_run_index, :, 1] for i in range(len(model_labels))],
+                      widths=0.6)
+    axs[0, 1].boxplot([observed_change_in_GPP_flux_2023_percentage] +
+                      [model_drought_percentage_differences_GPP[i, drought_run_index, :, 2] for i in range(len(model_labels))],
                       widths=0.6)
 
     # Plot LE differences
-    axs[1, 0].boxplot([observed_change_in_flux_2022_percentage] +
+    axs[1, 0].boxplot([observed_change_in_LE_flux_2022_percentage] +
                       [model_drought_percentage_differences_LE[i, drought_run_index, :, 1] for i in range(len(model_labels))],
                       widths=0.6)
-    axs[1, 1].boxplot([model_drought_percentage_differences_LE[i, drought_run_index, :, 2] for i in range(len(model_labels))],
+    axs[1, 1].boxplot([observed_change_in_LE_flux_2023_percentage] +
+                      [model_drought_percentage_differences_LE[i, drought_run_index, :, 2] for i in range(len(model_labels))],
                       widths=0.6)
 
     # Set titles and labels
     axs[0, 0].set_ylabel("GPP difference (%)")
-    axs[0, 1].set_ylabel("GPP difference (%)")
+    #axs[0, 1].set_ylabel("GPP difference (%)")
     axs[1, 0].set_ylabel("Latent energy difference (%)")
-    axs[1, 1].set_ylabel("Latent energy difference (%)")
+    #axs[1, 1].set_ylabel("Latent energy difference (%)")
 
-    axs[0, 0].set_title(f"{drought_run_labels[drought_run_index]} impact")
-    axs[0, 1].set_title("Post drought year impact")
+    axs[0, 0].set_title(f"{drought_run_labels[drought_run_index]} year")
+    axs[0, 1].set_title("Post drought year")
 
     axs[1, 0].set_xticks([i for i in range(1, len(model_labels) + 2)], ["observed"] + model_labels_multi_line)
-    axs[1, 1].set_xticks([i for i in range(1, len(model_labels) + 1)], model_labels_multi_line)
+    axs[1, 1].set_xticks([i for i in range(1, len(model_labels) + 2)], ["observed"] + model_labels_multi_line)
 
     # Add horizontal lines at zero
     axs[0, 0].axhline(0, color='black', linestyle='--', linewidth=0.8)
@@ -381,8 +450,14 @@ for drought_run_index in range(len(drought_run_labels)):
     axs[1, 0].axhline(0, color='black', linestyle='--', linewidth=0.8)
     axs[1, 1].axhline(0, color='black', linestyle='--', linewidth=0.8)
 
+    # Add a,b,c,d labels
+    axs[0, 0].text(0.01, 0.93, '(a)', transform=axs[0, 0].transAxes, fontsize=12, fontweight='bold')
+    axs[0, 1].text(0.01, 0.93, '(b)', transform=axs[0, 1].transAxes, fontsize=12, fontweight='bold')
+    axs[1, 0].text(0.01, 0.93, '(c)', transform=axs[1, 0].transAxes, fontsize=12, fontweight='bold')
+    axs[1, 1].text(0.01, 0.93, '(d)', transform=axs[1, 1].transAxes, fontsize=12, fontweight='bold')
+
     # Remove vertical space between subplots
-    plt.subplots_adjust(hspace=0., wspace=0.2)
+    plt.subplots_adjust(hspace=0., wspace=0.)
 
     plt.savefig(
         f"../Plots/2022_and_two_normal_years/GPP_and_LE_{drought_run_labels[drought_run_index].replace(' ', '_')}_percentage_impact_boxplots.png",
@@ -396,7 +471,7 @@ print(" Plotting impact of drought intensity...")
 print("  Plot differences...")
 
 # Create figure
-fig, axs = plt.subplots(2, 2, figsize=fig_size_intensity_plots)
+fig, axs = plt.subplots(2, 2, sharex = 'col', sharey = 'row', figsize=fig_size_intensity_plots)
 
 # Plot each model
 for model_index in range(len(model_labels)):
@@ -457,12 +532,12 @@ for model_index in range(len(model_labels_multi_line)):
 
 # Set titles and labels
 axs[0, 0].set_ylabel("GPP difference (gC m$^{-2}$)")
-axs[0, 1].set_ylabel("GPP difference (gC m$^{-2}$)")
+#axs[0, 1].set_ylabel("GPP difference (gC m$^{-2}$)")
 axs[1, 0].set_ylabel("Latent energy difference (W m$^{-2}$)")
-axs[1, 1].set_ylabel("Latent energy difference (W m$^{-2}$)")
+#axs[1, 1].set_ylabel("Latent energy difference (W m$^{-2}$)")
 
-axs[0, 0].set_title("Drought impact")
-axs[0, 1].set_title("Post drought year impact")
+axs[0, 0].set_title("Drought year")
+axs[0, 1].set_title("Post drought year")
 
 # Add horizontal lines at zero
 axs[0, 0].axhline(0, color='black', linestyle='--', linewidth=0.8)
@@ -471,7 +546,7 @@ axs[1, 0].axhline(0, color='black', linestyle='--', linewidth=0.8)
 axs[1, 1].axhline(0, color='black', linestyle='--', linewidth=0.8)
 
 # Remove vertical space between subplots
-plt.subplots_adjust(hspace=0., wspace=0.2)
+plt.subplots_adjust(hspace=0., wspace=0.)
 
 plt.savefig(f"../Plots/2022_and_two_normal_years/GPP_and_LE_drought_intensity_impact_boxplots.png",
             dpi=300,
@@ -481,7 +556,7 @@ plt.close()
 print("  Plot percentage differences...")
 
 # Create figure
-fig, axs = plt.subplots(2, 2, figsize=fig_size_intensity_plots)
+fig, axs = plt.subplots(2, 2, sharex = 'col', sharey = True, figsize=fig_size_intensity_plots)
 
 # Plot each model
 for model_index in range(len(model_labels)):
@@ -530,12 +605,12 @@ axs[1, 1].set_xticks([0,1,2, 4,5,6, 8,9,10, 12,13,14],
 
 # Update y range
 yrange_min, yrange_max = axs[0,1].get_ylim()
-yrange_min = -16.
-axs[0,1].set_ylim(yrange_min, yrange_max)
+yrange_min = -100.
+#axs[0,1].set_ylim(yrange_min, yrange_max)
 
 yrange_min, yrange_max = axs[1,1].get_ylim()
-yrange_min = -14.
-axs[1,1].set_ylim(yrange_min, yrange_max)
+yrange_min = -100.
+#axs[1,1].set_ylim(yrange_min, yrange_max)
 
 # Add model labels
 axs_1_0_plt_range = axs[1, 0].get_ylim()[1] - axs[1, 0].get_ylim()[0]
@@ -551,12 +626,12 @@ for model_index in range(len(model_labels_multi_line)):
 
 # Set titles and labels
 axs[0, 0].set_ylabel("GPP difference (%)")
-axs[0, 1].set_ylabel("GPP difference (%)")
+#axs[0, 1].set_ylabel("GPP difference (%)")
 axs[1, 0].set_ylabel("Latent energy difference (%)")
-axs[1, 1].set_ylabel("Latent energy difference (%)")
+#axs[1, 1].set_ylabel("Latent energy difference (%)")
 
-axs[0, 0].set_title("Drought impact")
-axs[0, 1].set_title("Post drought year impact")
+axs[0, 0].set_title("Drought year")
+axs[0, 1].set_title("Post-drought year")
 
 # Add horizontal lines at zero
 axs[0, 0].axhline(0, color='black', linestyle='--', linewidth=0.8)
@@ -564,8 +639,14 @@ axs[0, 1].axhline(0, color='black', linestyle='--', linewidth=0.8)
 axs[1, 0].axhline(0, color='black', linestyle='--', linewidth=0.8)
 axs[1, 1].axhline(0, color='black', linestyle='--', linewidth=0.8)
 
+# Add a,b,c,d labels
+axs[0, 0].text(0.05, 0.93, '(a)', transform=axs[0, 0].transAxes, fontsize=12, fontweight='bold')
+axs[0, 1].text(0.01, 0.93, '(b)', transform=axs[0, 1].transAxes, fontsize=12, fontweight='bold')
+axs[1, 0].text(0.01, 0.93, '(c)', transform=axs[1, 0].transAxes, fontsize=12, fontweight='bold')
+axs[1, 1].text(0.01, 0.93, '(d)', transform=axs[1, 1].transAxes, fontsize=12, fontweight='bold')
+
 # Remove vertical space between subplots
-plt.subplots_adjust(hspace=0., wspace=0.2)
+plt.subplots_adjust(hspace=0., wspace=0)
 
 plt.savefig(f"../Plots/2022_and_two_normal_years/GPP_and_LE_drought_intensity_percentage_impact_boxplots.png",
             dpi=300,
@@ -580,12 +661,32 @@ for model_index in range(len(model_labels)):
     for drought_run_index in range(len(drought_run_labels)):
         print(f" Drought run: {drought_run_labels[drought_run_index]}")
 
+        # GPP
+        for i, label in enumerate(["Pre-drought year", "Drought year", "Post drought year"]):
+            current_data = model_drought_GPP[model_index, drought_run_index, :, i].flatten()
+            print(f"  {label} GPP median: {np.median(current_data):.4f} gC m^-2 year-1" +
+                  f" pm: +{(np.percentile(current_data, 84) - np.median(current_data)):.1}" +
+                  f" -{(np.median(current_data) - np.percentile(current_data, 16)):.1}")
+
+        print("")
+
+        # LE
+        for i, label in enumerate(["Pre-drought year", "Drought year", "Post drought year"]):
+            current_data = model_drought_LE[model_index, drought_run_index, :, i].flatten()
+            print(f"  {label} LE median: {np.median(current_data):.4f} W m^-2" +
+                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1}" +
+                  f" -{np.median(current_data) - np.percentile(current_data, 16):.1} W m^-2")
+
+        print("")
+
         # GPP differences
         for i, label in enumerate(["Drought year", "Post drought year"]):
             current_data = model_drought_differences_GPP[model_index, drought_run_index, :, i+1].flatten()
-            print(f"  {label} GPP difference median: {np.median(current_data):.4f} gC m^-2" +
-                  f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1}" +
-                  f" -{np.median(current_data) - np.percentile(current_data, 16):.1}")
+            print(f"  {label} GPP difference median: {np.median(current_data):.4f} gC m^-2 year-1" +
+                  f" pm: +{(np.percentile(current_data, 84) - np.median(current_data)):.1}" +
+                  f" -{(np.median(current_data) - np.percentile(current_data, 16)):.1}")
+
+        print("")
 
         # GPP percentage differences
         for i, label in enumerate(["Drought year", "Post drought year"]):
@@ -594,12 +695,16 @@ for model_index in range(len(model_labels)):
                   f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1f}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.1f}")
 
+        print("")
+
         # LE differences
         for i, label in enumerate(["Drought year", "Post drought year"]):
             current_data = model_drought_differences_LE[model_index, drought_run_index, :, i+1].flatten()
             print(f"  {label} LE difference median: {np.median(current_data):.4f} W m^-2" +
                   f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.1}")
+
+        print("")
 
         # LE percentage differences
         for i, label in enumerate(["Drought year", "Post drought year"]):
@@ -608,21 +713,23 @@ for model_index in range(len(model_labels)):
                   f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.1}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.1}")
 
+        print("")
+
         # PLC
         for i, label in enumerate(["Drought year"]):
-            current_data = model_drought_max_PLCs[model_index][drought_run_index].flatten()
+            current_data = model_drought_max_PLCs[model_index, drought_run_index, :].flatten()
             print(f"  {label} mean maximum PLC: {np.median(current_data):.2f} %" +
                   f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.2f}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.2f} %")
 
-            current_data = model_drought_end_of_year_PLCs[model_index][drought_run_index].flatten()
+            current_data = model_drought_end_of_year_PLCs[model_index, drought_run_index, :].flatten()
             print(f"  {label} end of year PLC mean: {np.median(current_data):.2f} %" +
                   f" pm: +{np.percentile(current_data, 84) - np.median(current_data):.2f}" +
                   f" -{np.median(current_data) - np.percentile(current_data, 16):.2f} %")
 
-        print("")
+        print("\n\n")
 
-    print("")
+    print("\n\n")
 
 # -- Identify and print the outliers --
 if print_outliers:

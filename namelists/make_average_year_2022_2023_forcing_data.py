@@ -16,7 +16,7 @@ source_file_2022_2023 = "/Users/jb14389/Desktop/JULES/data/Example met data/Alic
 source_file_other_years = "/Users/jb14389/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.nc"
 output_address = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/average_year_2022_2023/"
 output_address_3_average_years = \
-    "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/two_average_years_2023/"
+    "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/two_average_years_and_2023/"
 output_address_half_rainfall = \
     "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/average_year_2022_2023_half_rainfall/"
 output_address_quarter_rainfall = \

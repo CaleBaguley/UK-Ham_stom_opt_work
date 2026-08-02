@@ -12,6 +12,8 @@ import copy as cp
 keep_run_files = False
 keep_run_output_files = True
 
+initial_kmax = 0.5e-9
+
 # Master namelist folder
 namelist_folder = "../../namelists/namelists_xylem_impairment_kmax/"
 
@@ -108,12 +110,13 @@ for i, values in enumerate(variable_values):
 
     # Read the maximum PLC for the first pft
     maximum_plc = max(run_data["PLC_pft"].isel(pft = 0).values.flatten())
-    final_plc = run_data["PLC_pft"].isel(pft = 0).values[-1]
+    final_plc = run_data["impaired_kmax_pft"].isel(pft = 0).values.flatten()[-1]
+    final_plc = 100 * (1 - final_plc/initial_kmax)
 
     # Save to csv
     print(f"Saving to csv: {current_run_id}, {values[0]}, {values[1]}, {values[0]}, {maximum_plc}, {final_plc}, {run_time}")
     with open(output_address + "/" + output_csv, "a") as file:
-        file.write(f"{current_run_id}, {values[0]}, {values[1]}, {values[2]}, {maximum_plc}, {run_time}\n")
+        file.write(f"{current_run_id}, {values[0]}, {values[1]}, {values[2]}, {maximum_plc}, {final_plc}, {run_time}\n")
 
     # Clean dump, output and results files
     print(f"Cleaning up files")

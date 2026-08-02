@@ -9,9 +9,9 @@ import numpy as np
 namelist_folder = "../../../namelists/namelists_V7.4/"
 alternative_namelist_file_addresses = ["../../../namelists/increasing_drought_intensity_namelists/initial_conditions_V7.4.nml",
                                        "../../../namelists/increasing_drought_intensity_namelists/output_V7.4.nml",
-                                       "../../../namelists/increasing_drought_intensity_namelists/timesteps.nml",
+                                       "../../../namelists/increasing_drought_intensity_namelists/timesteps_with_preceding_year.nml",
                                        "../../../namelists/increasing_drought_intensity_namelists/prescribed_data.nml",
-                                       "../../../namelists/increasing_drought_intensity_namelists/drive_with_preciding_year.nml"]
+                                       "../../../namelists/increasing_drought_intensity_namelists/drive_with_preceding_year.nml"]
 alternative_namelist_file_names = ["initial_conditions.nml",
                                    "output.nml",
                                    "timesteps.nml",

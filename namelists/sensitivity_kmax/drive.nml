@@ -1,10 +1,10 @@
 &jules_drive
 bl_height=1000.0,
-data_end='2023-01-01 00:00:00',
+data_end='2023-12-31 23:30:00',
 data_period=1800,
-data_start='2022-01-01 00:00:00',
+data_start='2021-01-01 00:00:00',
 diff_frac_const=0.4,
-file='/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/UK-Ham_2002-2003_Met.nc',
+file='/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/2022_and_two_average_years/alice_holt_met_data_2011_2022_2011_filled.nc',
 interp=7*'nf',
 l_daily_disagg=.false.,
 l_perturb_driving=.false.,

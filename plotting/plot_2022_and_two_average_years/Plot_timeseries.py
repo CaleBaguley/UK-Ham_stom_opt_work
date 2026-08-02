@@ -77,7 +77,7 @@ labels_single_line = [label.replace('\n', ' ') for label in labels]
 
 # Observation files
 observation_file = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.csv"
-observation_file_2022 = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_2022.csv"
+observation_file_2022 = "~/Desktop/JULES/data/Alice_Holt/data/2022_Observed_LE_GPP.csv"
 
 # Flag if beta indicator is used
 uses_beta_indicator = any([indicator == 'beta' for indicator in stress_indicator])
@@ -120,11 +120,17 @@ observation_data_2022 = observation_data_2022.rename(columns={"time": "DateTime"
 
 # Reduce to key observation data
 observation_data      = observation_data[["DateTime", "LE", "GPP"]]
-observation_data_2022 = observation_data_2022[["DateTime", "LE"]]
+observation_data_2022 = observation_data_2022[["DateTime", "LE", "GPP"]]
 
 # Convert the date to a datetime object
 observation_data['time']      = pd.to_datetime(observation_data['DateTime'])
 observation_data_2022['time'] = pd.to_datetime(observation_data_2022['DateTime'])
+
+print(observation_data_2022['time'])
+print(pd.to_datetime("2022-01-01"))
+
+# Reduce 2022 data to 2022
+observation_data_2022 = observation_data_2022[(observation_data_2022['time'].dt.year == 2022)]
 
 # Convert to xarray
 observation_data = observation_data.set_index('time')
@@ -159,6 +165,7 @@ for i in range(len(JULES_output_data)):
 print("-- Convert to daily values --")
 # Run data
 for i in range(len(JULES_output_data)):
+    print(f"{i} of {len(JULES_output_data)}")
     for j in range(len(JULES_output_data[i])):
 
         # Convert PLC to daily max
@@ -194,6 +201,7 @@ observation_data_2022 = observation_data_2022.resample(time="1D").mean()
 print("-- Combine data --")
 JULES_output_data_combined = []
 for i in range(len(JULES_output_data)):
+    print(f"{i} of {len(JULES_output_data)}")
     # Setup variable to hold the combined data
     current_data_set = JULES_output_data[i][0]
 
@@ -206,6 +214,54 @@ for i in range(len(JULES_output_data)):
         current_data_set = concat([current_data_set, tmp_data_set], dim='run_year')
 
     JULES_output_data_combined.append(deepcopy(current_data_set))
+
+# -- Calculate LE and GPP RMSE from observation for 2022 --
+print("-- Calculate LE RMSE and R^2 for 2022 --")
+for i in range(len(JULES_output_data)):
+
+    num_years = len(JULES_output_data_combined[i].run_year.values)
+
+    # Create 2d array of repeated observed LE to subtract from predicted for each year combination
+    tmp_observed_qle = np.ones([num_years, len(observation_data_2022['LE'])])
+    tmp_observed_gpp = np.ones([num_years, len(observation_data_2022['GPP'])])
+    for j in range(num_years):
+        tmp_observed_qle[j,:] = observation_data_2022['LE'].values
+        tmp_observed_gpp[j,:] = observation_data_2022['GPP'].values
+
+    start_date = observation_data_2022.time.values[0]
+    end_date = observation_data_2022.time.values[-1]
+
+    # Calculate difference from observation
+    tmp_differences_LE = JULES_output_data_combined[i]['Qle'].sel(time=slice(start_date, end_date)).values - tmp_observed_qle
+    tmp_differences_GPP = JULES_output_data_combined[i]['GPP'].sel(time=slice(start_date, end_date)).values - tmp_observed_qle
+
+    # Calculate RMSE
+    tmp_LE = np.sqrt(np.mean(np.square(tmp_differences_LE), axis=1))
+    tmp_GPP = np.sqrt(np.mean(np.square(tmp_differences_GPP), axis=1))
+
+    # Get RMSE and error
+    LE_RMSE = np.quantile(tmp_LE, [0.5, 0.159, 0.841])
+    GPP_RMSE = np.quantile(tmp_GPP, [0.5, 0.159, 0.841])
+
+    print(f"{labels[i]} RMSE:/n"
+          f"  LE : {LE_RMSE[0]} pm {LE_RMSE[2]-LE_RMSE[0]}, {LE_RMSE[1]-LE_RMSE[0]} Wm-2"
+          f"  GPP: {GPP_RMSE[0]} pm {GPP_RMSE[2]-GPP_RMSE[0]}, {GPP_RMSE[1]-GPP_RMSE[0]}")
+
+    # Calculate R^2
+    ss_res = np.sum(np.square(tmp_differences_LE), axis=1)
+    ss_tot = np.sum(np.square(tmp_observed_qle - np.mean(tmp_observed_qle, axis=1, keepdims=True)), axis=1)
+    R_squared_LE = 1 - (ss_res / ss_tot)
+
+    ss_res = np.sum(np.square(tmp_differences_GPP), axis=1)
+    ss_tot = np.sum(np.square(tmp_observed_gpp - np.mean(tmp_observed_gpp, axis=1, keepdims=True)), axis=1)
+    R_squared_GPP = 1 - (ss_res / ss_tot)
+
+    R_squared_median_LE = np.quantile(R_squared_LE, [0.5, 0.159, 0.841])
+    R_squared_median_GPP = np.quantile(R_squared_GPP, [0.5, 0.159, 0.841])
+    print(f"{labels[i]} LE: R^2 = {R_squared_median_LE[0]} pm {R_squared_median_LE[2]-R_squared_median_LE[0]}, {R_squared_median_LE[1]-R_squared_median_LE[0]}")
+    print(f"{labels[i]} GPP: R^2 = {R_squared_median_GPP[0]} pm {R_squared_median_GPP[2]-R_squared_median_GPP[0]}, {R_squared_median_GPP[1]-R_squared_median_GPP[0]}")
+
+print("\n\n")
 
 # -- Smooth the data --
 print("-- Smooth the data --")
@@ -356,7 +412,7 @@ for i in range(len(JULES_output_data_combined)):
         # plot root water potential
         axs[2].plot(JULES_output_data_combined[i].time.values,
                     JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_root_key].values,
-                    label=labels[i], color=data_colours[i], linestyle='--', linewidth=line_width)
+                    label=labels[i], color=data_colours[i], linestyle=':', linewidth=line_width)
 
         axs[2].plot(JULES_output_data_combined[i].time.values,
                  JULES_output_data_combined[i].quantile(0.5, dim='run_year')[psi_leaf_key].values,
@@ -394,9 +450,9 @@ axs[0].fill_between(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
                     observation_data_daily_lower_percentile[gpp_key].values[:-1],
                     observation_data_daily_upper_percentile[gpp_key].values[:-1],
                     alpha=0.3, color="black", label=f"Observation {int(lower_percentile*100)}th-{int(upper_percentile*100)}th percentile")
-"""axs[0].plot(observation_data_2022.time.values,
+axs[0].plot(observation_data_2022.time.values,
             observation_data_2022[gpp_key].values,
-            color="black", label="Observation 2022", linestyle='--', linewidth=2)"""
+            color="black", label="Observation 2022", linestyle='-', linewidth=line_width)
 
 axs[1].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
             observation_data_daily_50['LE'].values[:-1],
@@ -428,13 +484,13 @@ plt.subplots_adjust(hspace=0.0)
 # Set labels
 axs[2].set_xlabel("Time")
 # Set y-axis labels
-axs[0].set_ylabel('GPP\n(gC $m^{-2}$ day$^{-1}$)', **axis_txt)
-axs[1].set_ylabel('Latent heat\n(W $m^{-2}$)', **axis_txt)
-axs[2].set_ylabel('Water potential\n(MPa)', **axis_txt)
+axs[0].set_ylabel('GPP\n($gC m^{-2} d^{-1}$)', **axis_txt)
+axs[1].set_ylabel('Latent heat\n($W m^{-2}$)', **axis_txt)
+axs[2].set_ylabel('Water potential\n($MPa$)', **axis_txt)
 
 # Set beta y-axis label
 if uses_beta_indicator:
-    ax2.set_ylabel('fsmc', **axis_txt)
+    ax2.set_ylabel('$\\beta $ ($-$)', **axis_txt)
 
 # Set legend
 # Add a legend to the plots
@@ -492,10 +548,10 @@ plt.savefig("../plots/2022_and_two_normal_years/UK-Ham_2022_and_two_average_year
 axs[2].set_xlim([np.datetime64("2021-01-01"), np.datetime64("2023-01-01")])
 
 # Remove the legend
-#legend.remove()
+legend.remove()
 
 # Update the right hand margin now the legend is removed
-plt.subplots_adjust(right=0.95)
+plt.subplots_adjust(right=0.90)
 
 # Remove and re-add the text at the bottom of the plot
 for txt in text_instances:
@@ -513,6 +569,10 @@ for i in range(len(current_x_ticks_labels)):
         current_x_ticks_labels[i].set_text('Jan')  # Get only the month
 axs[2].set_xticklabels(current_x_ticks_labels, **axis_txt)
 
+axs[0].text(0.005, 0.855, '(a)', transform=axs[0].transAxes, **axis_txt)
+axs[1].text(0.005, 0.855, '(b)', transform=axs[1].transAxes, **axis_txt)
+axs[2].text(0.005, 0.70, '(c)', transform=axs[2].transAxes, **axis_txt)
+
 plt.savefig("../plots/2022_and_two_normal_years/UK-Ham_2022_and_one_average_year_runs.png")
 plt.close()
 
@@ -526,7 +586,7 @@ for i in range(len(JULES_output_data_combined)):
     # Plot PLC
     axs.plot(JULES_output_data_combined[i].time.values,
              JULES_output_data_combined[i].quantile(0.5, dim='run_year')[PLC_key].values,
-             label=labels[i], color=data_colours[i])
+             label=labels[i], color=data_colours[i], linewidth=line_width)
 
     axs.fill_between(JULES_output_data_combined[i].time.values,
                         JULES_output_data_combined[i].quantile(lower_percentile, dim='run_year')[PLC_key].values,
@@ -593,7 +653,7 @@ plt.close()
 fig, axs = plt.subplots(2, figsize=figsize, sharex=True)
 
 
-for i in range(1): #range(len(JULES_output_data_combined)):
+for i in range(len(JULES_output_data_combined)):
 
     # Plot the GPP
     axs[0].plot(JULES_output_data_combined[i].time.values,
@@ -636,8 +696,8 @@ plt.subplots_adjust(hspace=0.0)
 # Set labels
 axs[1].set_xlabel("Time")
 # Set y-axis labels
-axs[0].set_ylabel('GPP\n(gC $m^{-2}$ day$^{-1}$)', **axis_txt)
-axs[1].set_ylabel('Latent heat\n(W $m^{-2}$)', **axis_txt)
+axs[0].set_ylabel('GPP\n($gC m^{-2} d^{-1}$)', **axis_txt)
+axs[1].set_ylabel('Latent heat\n($W m^{-2}$)', **axis_txt)
 
 
 # Set legend

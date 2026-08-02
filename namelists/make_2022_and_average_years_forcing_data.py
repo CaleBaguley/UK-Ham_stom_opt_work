@@ -5,16 +5,16 @@ import os
 from matplotlib import pyplot as plt
 
 make_2022_data = False
-make_three_average_years_data = False
-make_2022_half_rainfall_data = True
-make_2022_quarter_rainfall_data = True
+make_three_average_years_data = True
+make_2022_half_rainfall_data = False
+make_2022_quarter_rainfall_data = False
 
 # Number of sampled 2nd year per combination of 1st and 3rd year
 samples_per_average_year_combination = 2
 remove_existing = False
 
 # -- Inputs -- #
-source_file_2022 = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/UK-Ham_2002-2003_Met.nc"
+source_file_2022 = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/UK-Ham_2022-2024_Met.nc"
 source_file_other_years = "/Users/jb14389/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.nc"
 output_address = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/2022_and_two_average_years/"
 output_address_3_average_years = \
@@ -25,7 +25,7 @@ output_address_quarter_rainfall = \
     "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/2022_and_two_average_years_quarter_rainfall/"
 
 # range of years to use inclusive
-average_year_range = [2011, 2018]
+average_year_range = [2011, 2017]
 
 # -- Load and set up the data -- #
 # Load the 2022 data
@@ -35,6 +35,9 @@ data_2022 = xarray.open_dataset(source_file_2022)
 # Load the other years data
 print("Loading other years data...")
 data_other_years = xarray.open_dataset(source_file_other_years)
+
+# reduce the 2022 data to 2022
+data_2022 = data_2022.sel(time=slice("2022-01-01", "2023-01-01"))
 
 # reduce the other data to the chosen years
 if average_year_range is not None:
@@ -115,10 +118,10 @@ if(make_three_average_years_data):
             # Identify any existing 2nd years from the filenames
             existing_2nd_years = [int(f.split('_')[-3]) for f in existing_files]
 
-            # Get mask to rmove existing years from the selection
+            # Get mask to remove existing years from the selection
             nonexisting_years_mask = np.invert(np.isin(years, existing_2nd_years))
 
-            if nonexisting_years_mask.all(False):
+            if np.any(nonexisting_years_mask) == False:
                 print(f"All combinations for {year_1} and {year_3} already exist. Skipping.")
                 continue
 
@@ -176,12 +179,7 @@ if(make_2022_half_rainfall_data):
     # Creat the half rainfall data
     data_2022_half_rain = data_2022.copy(deep=True)
 
-    for key in data_2022_half_rain.keys():
-        print(key)
-    exit()
-
     data_2022_half_rain['Precip'] = data_2022_half_rain['Precip'] / 2.0
-
 
     for year_1 in years:
         for year_3 in years:

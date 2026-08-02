@@ -5,15 +5,15 @@ echo "$me"
 yourfilenames=`ls ./*.py`
 for eachfile in $yourfilenames
 do
-  #if [ "$eachfile" == "./run_experimental_namelist.sh" ]; then
-  #  echo "Skipping file: $eachfile"
-  #  continue
-  #fi
+  if [ "$eachfile" == "./run_experimental_namelist.py" ]; then
+    echo "Skipping file: $eachfile"
+    continue
+  fi
 
-  #if [ "$eachfile" == "./run_stom_SOX.sh" ]; then
-  #  echo "Skipping file: $eachfile"
-  #  continue
-  #fi
+  if [ "$eachfile" == "./run_stom_SOX.py" ]; then
+    echo "Skipping file: $eachfile"
+    continue
+  fi
 
   if [ "$eachfile" != "./$me" ]; then
     echo "Running file: $eachfile"
