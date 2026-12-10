@@ -36,7 +36,7 @@ PLC_key = "PLC_pft"
 # Plot settings
 smoothing_window = 4
 
-years_plotted = 5
+years_plotted = 3
 
 # Plot formatting options
 figsize = (16, 9)
@@ -87,7 +87,9 @@ JULES_output_year = []
 
 for file in JULES_output_files:
     # Load data file
-    JULES_output_data.append(open_dataset(file))
+    data = open_dataset(file)
+    data = data.sel(time=slice(np.datetime64("2022-01-01"), np.datetime64(f"{2022 + years_plotted}-01-01")))
+    JULES_output_data.append(data)
 
 # -- Load the observation data --
 print("-- Load the observation data --")
@@ -326,7 +328,7 @@ for i in range(len(JULES_output_data)):
 axs[0].set_xlim([np.datetime64("2022-01-01"), np.datetime64(f"{2022 + years_plotted}-01-01")])
 
 # Set y range
-axs[2].set_ylim([-5., 0.1])
+axs[2].set_ylim([-3.5, 0.1])
 
 # Remove hspace
 plt.subplots_adjust(hspace=0.0)
@@ -340,7 +342,7 @@ axs[2].set_ylabel('Water potential\n(MPa)', **axis_txt)
 
 # Set beta y-axis label
 if uses_beta_indicator:
-    ax2.set_ylabel('fsmc', **axis_txt)
+    ax2.set_ylabel('$\\beta$', **axis_txt)
 
 '''# Set legend
 # Add a legend to the plots
@@ -371,7 +373,7 @@ axs[2].set_xticklabels(current_x_ticks_labels, **axis_txt)
 # set the x-axis label
 axs[2].set_xlabel('')
 text_instances = []
-'''text_instances.append(plt.text(0.17, -0.21, '2022',
+text_instances.append(plt.text(0.17, -0.21, '2022',
                                ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
                       )
 text_instances.append(plt.text(0.50, -0.21, 'Half rainfall',
@@ -379,7 +381,7 @@ text_instances.append(plt.text(0.50, -0.21, 'Half rainfall',
                       )
 text_instances.append(plt.text(0.83, -0.21, 'Quarter rainfall',
                                ha='center', va='top', transform=axs[2].transAxes, **axis_txt)
-                      )'''
+                      )
 
 # Set the tick parameters
 axs[0].tick_params(**tick_text)
