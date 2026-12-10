@@ -3,10 +3,7 @@ from JULES_Plotting_and_Analysis.src.plotting.plot_daily import plot_daily_mean,
 from JULES_Plotting_and_Analysis.src.data_conversions.average_pfts import mean_pfts
 from JULES_Plotting_and_Analysis.src.data_conversions.to_daily_value import to_daily_total, to_daily_mean
 from matplotlib.lines import lineStyles
-
-from profit_optimisation_model.src.HydraulicConductanceModels.DynamicModels.\
-    Analytic_recoverable_D_S_Mackay_damage_model import (
-    analytic_recoverable_D_S_Mackay_damage_model_from_conductance_loss)
+from matplotlib.patches import ConnectionPatch
 
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -153,6 +150,86 @@ plt.xlabel("Leaf water potential ($MPa$)", wrap=True, **axis_txt)
 plt.ylabel("Fractional height along trunk ($-$)", wrap=True, **axis_txt)
 plt.gcf().set_size_inches((6., 8.))
 plt.text(0.01, 0.95, '(a)', transform=plt.gca().transAxes, **axis_txt)
+plt.savefig(f'{output_address}Whole_trunk_impairment_height_schematic_old.png', dpi = 300)
+plt.close()
+
+# --- Plot new schematic ---
+n_slices = 4
+# Plot two columns with a full size figure on the left and four small figures on the right
+fig, axd = plt.subplot_mosaic([['left', f'right_{i}'] for i in range(0, n_slices)],
+                              sharex=True, sharey=False, figsize=(12, 9))
+
+k_dist_full = CWDist.conductance(psi_dist)
+
+# -- Plot water potential with height --
+axd['left'].plot(psi_extreme, np.linspace(0, 1, len(psi_extreme)),
+            linewidth = linewidth, label="Moderate VPD event", zorder = 1, c = 'blue')
+axd['left'].plot(psi_impaired, np.linspace(0, 1, len(psi_impaired)),
+            linewidth = linewidth, label="Extreme VPD event" , zorder = 2, c = 'orange')
+
+
+indecies = np.linspace(len(psi_extreme)-1, 0, n_slices).astype(int)
+for i in range(n_slices):
+    print("Plotting slice ", i)
+    psi_index = indecies[i]
+
+    # -- Plot the PLC curves --
+    impaired_conductance = CWDist.conductance(psi_extreme[psi_index])
+
+    # Plot the vulnerability curve overlays
+    axd[f'right_{i}'].plot(psi_dist, k_dist_full, c='grey', alpha = 0.7, zorder = 0, linewidth = linewidth)
+    axd[f'right_{i}'].hlines(impaired_conductance, xmin = 0, xmax= psi_extreme[psi_index],
+                             colors='grey', alpha = 0.7, linewidth=linewidth, linestyle = "--")
+
+    # Plot water potential lines for the extreme and impaired cases
+    axd[f'right_{i}'].vlines(psi_extreme[psi_index], ymin = 0, ymax= max(k_dist_full),
+                             colors='blue', linewidth=linewidth)
+    axd[f'right_{i}'].vlines(psi_impaired[psi_index], ymin = 0, ymax= max(k_dist_full),
+                             colors='orange', linewidth=linewidth)
+
+    # Plot conductance points
+    axd[f'right_{i}'].scatter(psi_extreme[psi_index], impaired_conductance,
+                              s = 160, facecolor='none', edgecolors='grey', zorder = 3, linewidths=linewidth)
+    axd[f'right_{i}'].scatter(psi_impaired[psi_index], impaired_conductance,
+                              s = 160, facecolor='none', edgecolors='grey', zorder = 3, linewidths=linewidth)
+
+    # -- Plot height markers --
+    axd['left'].hlines(i/(n_slices-1), xmin = 0, xmax= -5, colors='grey', alpha = 0.7, zorder = 0, linewidth=linewidth)
+
+plt.xlim(-4.5, 0)
+
+# Format figure
+# remove vertical spacing
+plt.subplots_adjust(wspace=0.05)
+
+axd['left'].set_xlabel("Water potential ($MPa$)", wrap=True, **axis_txt)
+axd['left'].set_ylabel("Fractional height along trunk ($-$)", wrap=True, **axis_txt)
+
+axd[f'right_{n_slices - 1}'].set_xlabel("Water potential ($MPa$)", wrap=True, **axis_txt)
+
+# Move the y-axis ticks to the right for the right plots
+for i in range(n_slices):
+    axd[f'right_{i}'].yaxis.tick_right()
+
+# Add single axis label to the right figures
+plt.text(0.95, 0.5, "Hydraulic conductance ($mmol\ m^{-2}\ s^{-1}\ MPa^{-1}$)", wrap=True, transform=plt.gcf().transFigure, rotation=270, va='center', ha='center', **axis_txt)
+
+# Add lines to indicate relationship between the left and right plots
+for i in range(n_slices):
+    con1 = ConnectionPatch(xyA=(0, (n_slices - i - 1)/(n_slices-1)), xyB=(0, 0), coordsA="data", coordsB="axes fraction",
+                          axesA=axd['left'], axesB=axd[f'right_{i}'], color="grey", alpha = 0.7, linewidth=linewidth)
+    axd['left'].add_artist(con1)
+
+    con2 = ConnectionPatch(xyA=(0, (n_slices - i - 1) / (n_slices - 1)), xyB=(0, 1), coordsA="data",
+                           coordsB="axes fraction",
+                           axesA=axd['left'], axesB=axd[f'right_{i}'], color="grey", alpha=0.7, linewidth=linewidth)
+    axd['left'].add_artist(con2)
+
+# Label each plot
+axd['left'].text(0.01, 0.96, '(a)', transform=axd['left'].transAxes, **axis_txt)
+for i in range(n_slices):
+    axd[f'right_{i}'].text(0.01, 0.82, f'({chr(98+i)})', transform=axd[f'right_{i}'].transAxes, **axis_txt)
+
 plt.savefig(f'{output_address}Whole_trunk_impairment_height_schematic.png', dpi = 300)
 plt.close()
 
@@ -193,11 +270,9 @@ plt.xlabel("Leaf water potential ($MPa$)", wrap=True, **axis_txt)
 plt.ylabel("Conductance \n($mmol m^{-2} s^{-1} MPa^{-1}$)", wrap=True, **axis_txt)
 plt.gcf().set_size_inches((8.,6.))
 plt.subplots_adjust(left = 0.14, right = 0.98)
-plt.text(0.01, 0.93, '(b)', transform=plt.gca().transAxes, **axis_txt)
+plt.text(0.01, 0.93, '(f)', transform=plt.gca().transAxes, **axis_txt)
 plt.savefig(f'{output_address}Whole_trunk_impairment_vulnerability_curve.png', dpi = 300)
 plt.close()
-
-exit()
 
 # -- Extreme VPD plot --------------------------------------------------------------
 
@@ -339,8 +414,6 @@ print("Transpiration reduction for repeated extreme events: ", E_impaired_loss_2
 
 # --- Plot the figure ---
 fig, axs = plt.subplots(1, 2, width_ratios = [1, 1.5])
-
-# -- Plot water potential with height --
 
 # -- Plot water potential with height --
 axs[0].plot(psi_1, np.linspace(0, 1, len(psi_1)),
