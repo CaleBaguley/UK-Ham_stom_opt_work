@@ -12,7 +12,8 @@ import sys
 observation_file = "~/Desktop/JULES/data/Alice_Holt/data/alice_holt_met_data_1999_2019_filled.csv"
 
 # LAI data file
-lai_phenology_file = "/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/AliceHolt_1999-2022_LAI.nc"
+#lai_phenology_file = "/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/AliceHolt_1999-2022_LAI.nc"
+lai_phenology_file = '/Users/jb14389/Desktop/UK-Ham_JULES_emulator/data/lai/2026_10_22_UK-Ham_forest_LAI/lai/modis_latest/UK-Ham_LAI_daily_modis_dlog.nc'
 LAI_source_file = '/Users/jb14389/Desktop/JULES/data/Alice_Holt/lai/Modis_Lai_data/MCD15A3H_Alice_Holt_LAI_1999_2020_Sami.csv'
 
 plot_experimental_run = True
