@@ -27,6 +27,9 @@ photo_jv_model=1,
 leaf_flux_mod=2,
 som_base_parm=1,
 som_n_sample=800,
-som_psi_aprox_method=2,
-som_profit_model=2
+!som_psi_aprox_method=1, ! Manon code
+som_psi_aprox_method=2,  ! Newton R
+som_profit_model=2,
+som_ci_search_method=1,  ! Flat search
+!!som_ci_search_method=2,  ! golden section (as FR-Pue)
 /

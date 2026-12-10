@@ -1,6 +1,6 @@
 &jules_vegetation
 can_model=4,
-can_rad_mod=6,
+can_rad_mod=1,
 fsmc_shape=1,
 ilayers=10,
 l_bvoc_emis=.false.,
