@@ -27,7 +27,7 @@ k_threshold_default = 0.03"""
 sensitivity_data = pd.read_csv(source_file)
 
 # Reduce weights to range
-sensitivity_data = sensitivity_data.loc[sensitivity_data[' kmax_weight'] <= 0.1]
+#sensitivity_data = sensitivity_data.loc[sensitivity_data[' kmax_weight'] <= 0.1]
 #sensitivity_data = sensitivity_data.loc[sensitivity_data[' kmax_weight'] > 0.0]
 sensitivity_data = sensitivity_data.loc[sensitivity_data[' k_threshold'] <= 0.1]
 
@@ -55,13 +55,19 @@ for i in range(len(anomaly_index_lw)):
 
 print(f"average run time = {np.mean(Runtime)} (s)")
 
-if(False):
+if(True):
     for i in range(len(sensitivity_data)):
-        print(f"{sensitivity_data[' leaf_weight'].values[i]:.1}, " +
+        print(f"Run {sensitivity_data['run_id'].values[i]}: " +
+              f"{sensitivity_data[' leaf_weight'].values[i]:.1}, " +
               f"{sensitivity_data[' kmax_weight'].values[i]:.1}, " +
               f"{sensitivity_data[' k_threshold'].values[i]:.1}, " +
               f"{sensitivity_data[' maximum PLC (%)'].values[i]:.3}, " +
               f"{sensitivity_data[' final PLC (%)'].values[i]:.3}")
+
+print("Variable ranges:")
+print(f"leaf weight: {leaf_weight[0]:.2} - {leaf_weight[-1]:.2}")
+print(f"kmax weight: {kmax_weight[0]:.2} - {kmax_weight[-1]:.2}")
+print(f"k threshold: {k_threshold[0]:.2} - {k_threshold[-1]:.2}\n")
 
 def plot_PLC_over_weaights(PLC_array,
                            leaf_weight,
@@ -369,8 +375,8 @@ indices_of_median_of_final_PLC = np.unravel_index(np.argmin(np.abs(Final_PLC_arr
 indices_of_median_of_Max_PLC_2 = np.where(np.abs(sensitivity_data[' maximum PLC (%)'].values - median_of_Max_PLC_2) < 0.0001)
 indices_of_median_of_final_PLC_2 = np.where(np.abs(sensitivity_data[' final PLC (%)'].values - median_of_final_PLC_2) < 0.0001)
 
-print(indices_of_median_of_Max_PLC)
-print(indices_of_median_of_final_PLC)
+print("Median of max PLC index: ", indices_of_median_of_Max_PLC)
+print("Median of final PLC index: ", indices_of_median_of_final_PLC)
 
 # Print out the asociated weighting values
 print(f"\nmedian Max PLC: {median_of_Max_PLC}")
