@@ -665,6 +665,9 @@ axs[0].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
 axs[0].plot(pd.date_range("2023-01-01", "2023-12-31", freq='D'),
             observation_data_daily_50[gpp_key].values[:-1],
             color="black", label="Observation median", linestyle='-', linewidth=2)
+axs[0].plot(observation_data_2022_2023.time.values,
+            observation_data_2022_2023[gpp_key].values,
+            color="black", label="Observation 2022", linestyle='-', linewidth=2)
 
 axs[1].plot(pd.date_range("2021-01-01", "2021-12-31", freq='D'),
             observation_data_daily_50['LE'].values[:-1],
@@ -698,7 +701,7 @@ legend_labels = []
 legend_lines = []
 
 # Add the data lines to the legend
-for i in range(1):# range(len(JULES_output_data_combined)):
+for i in range(len(JULES_output_data_combined)):
     legend_labels.append(labels[i])
     legend_lines.append(plt.Line2D([0], [0], color=data_colours[i], lw=2))
 
