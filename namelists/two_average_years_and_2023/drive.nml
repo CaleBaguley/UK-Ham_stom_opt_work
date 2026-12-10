@@ -13,8 +13,8 @@ read_list=.false.,
 t_for_snow=274.0,
 tpl_name=7*'',
 var='sw_down','lw_down','precip','t','wind','pstar','q',
-var_name='SWdown','LWdown','Precip','Tair','Wind','Psurf','Qair',
-z1_tq_in=70.,
+var_name='SWdown','LWdown','Rainf','Tair','Wind','PSurf','Qair',
+z1_tq_in=27.,  ! Tair/RH HygroVUE10 at 27 m on the Alice Holt tower (was 70)
 z1_tq_vary=.false.,
-z1_uv_in=70.,
+z1_uv_in=28.,  ! wind (Vector A100) assumed at the 28 m tower top (was 70)
 /
