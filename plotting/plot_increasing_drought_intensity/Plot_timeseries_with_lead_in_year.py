@@ -100,7 +100,9 @@ for folder in JULES_output_files:
         print(f"  Loading file: {file}")
 
         # Load data file
-        current_output_data.append(open_dataset(folder + file))
+        current = open_dataset(folder + file)
+        current = current.sel(time=slice(np.datetime64("2022-01-01"), np.datetime64(f"{2022 + years_plotted}-01-01")))
+        current_output_data.append(deepcopy(current))
         current_output_years.append(int(file.split("_")[-1].split(".")[0]))
         print(f"    Year: {current_output_years[-1]}")
         print(f"    Data range: {current_output_data[-1].time.values[0]} to {current_output_data[-1].time.values[-1]}")
