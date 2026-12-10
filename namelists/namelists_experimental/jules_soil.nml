@@ -1,13 +1,8 @@
 &jules_soil
 confrac=0.3,
 cs_min=1.0e-6,
-!!dzsoil_io=0.1000,0.2500,0.6500,2.0000
-!!dzsoil_io=0.04  , 0.1615, 0.6625, 1.136
-!!dzsoil_io=0.1 , 0.28, 0.38, 0.26
-!!dzsoil_io=0.02, 0.08, 0.08, 0.2, 0.26, 0.38
-!!dzsoil_io=0.015, 0.015, 0.033, 0.089, 0.236, 0.612
-!!dzsoil_io=0.02, 0.02, 0.030, 0.070, 0.190, 0.480
-dzsoil_io = 0.05 0.074 0.11 0.163 0.242 0.361
+!!dzsoil_io=0.1000,0.2500,0.6500,2.0000,
+dzsoil_io=0.05, 0.074, 0.11, 0.163, 0.242, 0.361,
 l_bedrock=.false.,
 l_dpsids_dsdz=.true.,
 l_holdwater=.false.,
@@ -15,13 +10,10 @@ l_soil_sat_down=.true.,
 l_tile_soil=.false.,
 l_vg_soil=.true.,
 sm_levels=6,
-!!sm_levels=6,
 soilhc_method=2,
-!zsmc=0.1,
-!zst=0.1,
-zsmc=1.0,
-zst=1.0,
+zsmc=0.9999,
+zst=0.9999,
 l_bound_soil_wp=.true.,
 l_ds_correction_io = .false.,.false.,.false.,.true.,.true.,.true.,
-ds_psi = -609032185.8
+!!ds_psi = -3e6
 /
