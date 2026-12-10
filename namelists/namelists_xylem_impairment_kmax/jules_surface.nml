@@ -1,5 +1,5 @@
 &jules_surface
-all_tiles=1,
+all_tiles=0,
 cor_mo_iter=3,
 iscrntdiag=0,
 l_aggregate=.false.,
