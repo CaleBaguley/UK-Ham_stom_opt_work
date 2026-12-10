@@ -2,6 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.stats import gamma, norm
+from matplotlib.lines import Line2D
 import xarray as xr
 
 # Observation data files
@@ -14,7 +15,7 @@ smooth_window = 4 # Days
                            [0.25 , 0.75 ],
                            [0.159, 0.841]]'''
 
-percentile_pairs_values = [[0.16, 0.84]]
+percentile_pairs_values = [[0.05, 0.95]]
 
 plot_percentile_pairs = [True, False, False]  # Whether to plot each pair of percentiles
 colour_percentile_pairs = ["lightgrey", "grey", "C2"]  # Colours for each pair of percentiles
@@ -108,8 +109,8 @@ observation_data_normal_years = observation_data_normal_years[["Tair", "Rainf", 
 observation_data_2022 = observation_data_2022[["Tair", "Rainf", "Qair", "Wind", "Psurf", "Lwdown", "Swdown", "LE"]]
 
 # Reduce observation data to years 2011 -> 2017
-mask = (observation_data_normal_years.index.year >= 2011) & (observation_data_normal_years.index.year <= 2017)
-observation_data_normal_years = observation_data_normal_years.loc[mask]
+#mask = (observation_data_normal_years.index.year >= 2011) & (observation_data_normal_years.index.year <= 2017)
+#observation_data_normal_years = observation_data_normal_years.loc[mask]
 
 observation_data_2023 = observation_data_2022.loc[(observation_data_2022.index.year == 2023)]
 observation_data_2022 = observation_data_2022.loc[(observation_data_2022.index.year == 2022)]
@@ -164,6 +165,9 @@ observation_data_2023["Rainf"] = observation_data_2023["Rainf"] * 24 * 60 * 60
 # Calculate monthly rainfall totals
 observation_data_normal_years_monthly = observation_data_normal_years.resample("ME", label='left').sum()
 observation_data_2022_monthly = observation_data_2022.resample("ME", label='left').sum()
+observation_data_2023_monthly = observation_data_2023.resample("ME", label='left').sum()
+
+observation_data_2022_2023_monthly = pd.concat([observation_data_2022_monthly, observation_data_2023_monthly], axis=0)
 
 # Calculate monthly SPEI
 # Fit a gamma distribution to the normal years
@@ -171,16 +175,16 @@ SPEI_gamma_alpha, SPEI_gamma_loc, SPEI_gamma_beta = gamma.fit(observation_data_n
 
 # Calculate the CDF for the normal years and 2022
 SPEI_gamma_cdf_normal_years = gamma.cdf(observation_data_normal_years_monthly["Rainf"].dropna(), a=SPEI_gamma_alpha, loc=SPEI_gamma_loc, scale=SPEI_gamma_beta)
-SPEI_gamma_cdf_2022 = gamma.cdf(observation_data_2022_monthly["Rainf"].dropna(), a=SPEI_gamma_alpha, loc=SPEI_gamma_loc, scale=SPEI_gamma_beta)
+SPEI_gamma_cdf_2022_2023 = gamma.cdf(observation_data_2022_2023_monthly["Rainf"].dropna(), a=SPEI_gamma_alpha, loc=SPEI_gamma_loc, scale=SPEI_gamma_beta)
 
 # Normalise the CDF using the normal years to get SPEI values
-tmp_combined = np.append(SPEI_gamma_cdf_normal_years, SPEI_gamma_cdf_2022)
+tmp_combined = np.append(SPEI_gamma_cdf_normal_years, SPEI_gamma_cdf_2022_2023)
 SPEI_normal_years = norm.ppf(tmp_combined)[:len(SPEI_gamma_cdf_normal_years)]
-SPEI_2022 = norm.ppf(tmp_combined)[len(SPEI_gamma_cdf_normal_years):]
+SPEI_2022_2023 = norm.ppf(tmp_combined)[len(SPEI_gamma_cdf_normal_years):]
 
 # Add back into dataframes
 observation_data_normal_years_monthly["SPEI"] = SPEI_normal_years
-observation_data_2022_monthly["SPEI"] = SPEI_2022
+observation_data_2022_2023_monthly["SPEI"] = SPEI_2022_2023
 
 # Calculate average SPEI for each month
 SPEI_normal_years_monthly_median = (observation_data_normal_years_monthly
@@ -196,8 +200,9 @@ SPEI_normal_years_monthly_upper_bound = (observation_data_normal_years_monthly
                                          .quantile(0.84))
 
 # Shift the monthly data to the correct year (2022) and the middle of the month
-observation_data_2022_monthly.index = pd.to_datetime(
-    [f"2022-{observation_data_normal_years_monthly.index.month[i]}-15 00:00:00" for i in range(1,13)], utc=True)
+observation_data_2022_2023_monthly.index = observation_data_2022_2023_monthly.index + pd.DateOffset(days=15)
+#observation_data_2022_2023_monthly.index = pd.to_datetime(
+#    [f"2022-{observation_data_normal_years_monthly.index.month[i]}-15 00:00:00" for i in range(1,13)], utc=True)
 
 # Make rainfall cumulative for each year
 for year in np.unique(observation_data_normal_years.index.year):
@@ -293,6 +298,7 @@ Cumulative_CWD_average_year = np.sum(median_year["CWD"].values)
 
 
 observation_data_2022 = observation_data_2022.rolling(window=smooth_window, center=True, min_periods = 1).mean()
+observation_data_2023 = observation_data_2023.rolling(window=smooth_window, center=True, min_periods = 1).mean()
 median_year = median_year.rolling(window=smooth_window, center=True, min_periods = 1).mean()
 
 for i in range(len(percentile_pairs)):
@@ -384,110 +390,138 @@ print(f"Total rainfall: {np.median(total_rainfalls)} " +
       )
 
 # 2022 rainfall percentage of median year
-year_2022_rainfall = (observation_data_2022.loc[summer_start:summer_end, "Rainf"].iloc[-1] -
+year_2022_rainfall_summer = (observation_data_2022.loc[summer_start:summer_end, "Rainf"].iloc[-1] -
                       observation_data_2022.loc[summer_start - pd.Timedelta(days=1), "Rainf"])
-year_2022_percentage_rainfall = 100 * year_2022_rainfall / total_rainfalls
+year_2022_percentage_rainfall_summer = 100 * year_2022_rainfall_summer / total_rainfalls
 
 
-year_2022_percentage_rainfall_median = np.median(year_2022_percentage_rainfall)
-year_2022_percentage_rainfall_positive_error = (np.percentile(year_2022_percentage_rainfall,84)
-                                                - year_2022_percentage_rainfall_median)
-year_2022_percentage_rainfall_negative_error = (year_2022_percentage_rainfall_median
-                                                - np.percentile(year_2022_percentage_rainfall,16))
+year_2022_percentage_rainfall_summer_median = np.median(year_2022_percentage_rainfall_summer)
+year_2022_percentage_rainfall_summer_positive_error = (np.percentile(year_2022_percentage_rainfall_summer,84)
+                                                - year_2022_percentage_rainfall_summer_median)
+year_2022_percentage_rainfall_summer_negative_error = (year_2022_percentage_rainfall_summer_median
+                                                - np.percentile(year_2022_percentage_rainfall_summer,16))
 
 
 print("\n2022 rainfall percentage of median year")
-print(f"2022 rainfall was {year_2022_percentage_rainfall_median:.1f} " +
-      f"^ + {year_2022_percentage_rainfall_positive_error:.1f} " +
-      f"_ - {year_2022_percentage_rainfall_negative_error:.1f} % of the median for the period 1999 to 2018")
+print(f"2022 rainfall was {year_2022_percentage_rainfall_summer_median:.1f} " +
+      f"^ + {year_2022_percentage_rainfall_summer_positive_error:.1f} " +
+      f"_ - {year_2022_percentage_rainfall_summer_negative_error:.1f} % of the median for the period 1999 to 2018")
 
-print(f"precentage reduction in 2022 summer rainfall was {100-year_2022_percentage_rainfall_median:.1f}" +
-      f"^ + {year_2022_percentage_rainfall_positive_error:.1f} " +
-      f"_ - {year_2022_percentage_rainfall_negative_error:.1f} % compared to the period 1999 to 2018")
+print(f"precentage reduction in 2022 summer rainfall was {100-year_2022_percentage_rainfall_summer_median:.1f}" +
+      f"^ + {year_2022_percentage_rainfall_summer_positive_error:.1f} " +
+      f"_ - {year_2022_percentage_rainfall_summer_negative_error:.1f} % compared to the period 1999 to 2018")
 
 # 2023 rainfall percentage of median year
 print(observation_data_2023)
-year_2023_rainfall = (observation_data_2023.loc[summer_start_2023:summer_end_2023, "Rainf"].iloc[-1] -
+year_2023_rainfall_summer = (observation_data_2023.loc[summer_start_2023:summer_end_2023, "Rainf"].iloc[-1] -
                       observation_data_2023.loc[summer_start_2023 - pd.Timedelta(days=1), "Rainf"])
-year_2023_percentage_rainfall = 100 * year_2023_rainfall / total_rainfalls
+year_2023_percentage_rainfall_summer = 100 * year_2023_rainfall_summer / total_rainfalls
 
 
-year_2023_percentage_rainfall_median = np.median(year_2023_percentage_rainfall)
-year_2023_percentage_rainfall_positive_error = (np.percentile(year_2023_percentage_rainfall,84)
-                                                - year_2023_percentage_rainfall_median)
-year_2023_percentage_rainfall_negative_error = (year_2023_percentage_rainfall_median
-                                                - np.percentile(year_2023_percentage_rainfall,16))
+year_2023_percentage_rainfall_summer_median = np.median(year_2023_percentage_rainfall_summer)
+year_2023_percentage_rainfall_summer_positive_error = (np.percentile(year_2023_percentage_rainfall_summer,84)
+                                                - year_2023_percentage_rainfall_summer_median)
+year_2023_percentage_rainfall_summer_negative_error = (year_2023_percentage_rainfall_summer_median
+                                                - np.percentile(year_2023_percentage_rainfall_summer,16))
 
 
 print("\n2023 rainfall percentage of median year")
-print(f"2023 rainfall was {year_2023_percentage_rainfall_median:.1f} " +
-      f"^ + {year_2023_percentage_rainfall_positive_error:.1f} " +
-      f"_ - {year_2023_percentage_rainfall_negative_error:.1f} % of the median for the period 1999 to 2018")
+print(f"2023 rainfall was {year_2023_percentage_rainfall_summer_median:.1f} " +
+      f"^ + {year_2023_percentage_rainfall_summer_positive_error:.1f} " +
+      f"_ - {year_2023_percentage_rainfall_summer_negative_error:.1f} % of the median for the period 1999 to 2018")
 
-print(f"precentage reduction in 2023 summer rainfall was {100-year_2022_percentage_rainfall_median:.1f}" +
-      f"^ + {year_2023_percentage_rainfall_positive_error:.1f} " +
-      f"_ - {year_2023_percentage_rainfall_negative_error:.1f} % compared to the period 1999 to 2018")
+print(f"precentage reduction in 2023 summer rainfall was {100-year_2022_percentage_rainfall_summer_median:.1f}" +
+      f"^ + {year_2023_percentage_rainfall_summer_positive_error:.1f} " +
+      f"_ - {year_2023_percentage_rainfall_summer_negative_error:.1f} % compared to the period 1999 to 2018")
 
 # -- Plot the data --
-fig, axs = plt.subplots(4, 1, figsize=(10, 8), sharex=True)
+fig, axs = plt.subplots(3, figsize=(10, 8), sharex=True)
 
 # Plot average year with standard deviation
-axs[0].plot(median_year.index, median_year["Tmax"], color ="black", zorder = 3, label="Median year")
-for i in range(len(percentile_pairs)):
-    if plot_percentile_pairs[i]:
-        axs[0].fill_between(percentile_pairs[i][0].index, percentile_pairs[i][0]["Tmax"], percentile_pairs[i][1]["Tmax"],
-                            color = colour_percentile_pairs[i], alpha=0.5, zorder = 2 - i,
-                            label=f"{percentile_pairs_values[i][0]*100:.0}th to {percentile_pairs_values[i][1]*100:.0}th percentile"
-                            )
+for col in range(2):
+    axs[0].plot(median_year.index + np.timedelta64(col*365,"D"), median_year["Tmax"], color ="black", zorder = 3, label="Median year")
+    for i in range(len(percentile_pairs)):
+        if plot_percentile_pairs[i]:
+            axs[0].fill_between(percentile_pairs[i][0].index + np.timedelta64(col*365,"D"), percentile_pairs[i][0]["Tmax"], percentile_pairs[i][1]["Tmax"],
+                                color = colour_percentile_pairs[i], alpha=0.5, zorder = 2 - i,
+                                label=f"{percentile_pairs_values[i][0]*100:.0}th to {percentile_pairs_values[i][1]*100:.0}th percentile"
+                                )
 
-axs[1].plot(median_year.index, median_year["Rainf"], color ="black", zorder = 3, label="Median year")
-for i in range(len(percentile_pairs)):
-    if plot_percentile_pairs[i]:
-        axs[1].fill_between(percentile_pairs[i][0].index, percentile_pairs[i][0]["Rainf"], percentile_pairs[i][1]["Rainf"],
-                            color = colour_percentile_pairs[i], alpha=0.5, zorder = 2 - i,
-                            label=f"{percentile_pairs_values[i][0]*100:.0}th to {percentile_pairs_values[i][1]*100:.0}th percentile"
-                            )
+    axs[1].plot(median_year.index + np.timedelta64(col*365,"D"), median_year["Rainf"], color ="black", zorder = 3, label="Median year")
+    for i in range(len(percentile_pairs)):
+        if plot_percentile_pairs[i]:
+            axs[1].fill_between(percentile_pairs[i][0].index + np.timedelta64(col*365,"D"), percentile_pairs[i][0]["Rainf"], percentile_pairs[i][1]["Rainf"],
+                                color = colour_percentile_pairs[i], alpha=0.5, zorder = 2 - i,
+                                label=f"{percentile_pairs_values[i][0]*100:.0}th to {percentile_pairs_values[i][1]*100:.0}th percentile"
+                                )
 
-axs[2].plot(observation_data_2022_monthly.index, SPEI_normal_years_monthly_median["SPEI"], color = "black", zorder = 3, label="2022")
-axs[2].fill_between(observation_data_2022_monthly.index,
-                    SPEI_normal_years_monthly_lower_bound["SPEI"],
-                    SPEI_normal_years_monthly_upper_bound["SPEI"],
-                    color = "lightgrey", alpha=0.5, zorder = 1, label=f"16th to 84th percentile")
-axs[2].hlines(0, observation_data_2022.index[0], observation_data_2022.index[-1], color='grey', linestyle='--', zorder = 2)
 
-axs[3].plot(median_year.index, median_year["CWD"], color ="black", zorder = 3, label="Median year")
-for i in range(len(percentile_pairs)):
-    if plot_percentile_pairs[i]:
-        axs[3].fill_between(percentile_pairs[i][0].index, percentile_pairs[i][0]["CWD"], percentile_pairs[i][1]["CWD"],
-                            color = colour_percentile_pairs[i], alpha=0.5, zorder = 2 - i,
-                            label=f"{percentile_pairs_values[i][0]*100:.0}th to {percentile_pairs_values[i][1]*100:.0}th percentile"
-                            )
-
-# Plot 2022 data
+# Plot 2022 and 2023 data
 axs[0].plot(observation_data_2022.index, observation_data_2022["Tmax"], color = "red", zorder = 4, label="2022")
+axs[0].plot(observation_data_2023.index, observation_data_2023["Tmax"], color = "red", zorder = 4, label="2022")
 axs[1].plot(observation_data_2022.index, observation_data_2022["Rainf"], color = "red", zorder = 4, label="2022")
-axs[2].plot(observation_data_2022_monthly.index, observation_data_2022_monthly["SPEI"], color = "red", zorder = 4, label="2022")
-axs[3].plot(observation_data_2022.index, observation_data_2022["CWD"], color = "red", zorder = 4, label="2022")
+axs[1].plot(observation_data_2023.index, observation_data_2023["Rainf"], color = "red", zorder = 4, label="2022")
+
+
+# Plot the SPEI data
+# Set colour to red for negative values and blue for positive values
+spei_colors = np.where(observation_data_2022_2023_monthly["SPEI"] < 0, "red", "blue")
+axs[2].bar(observation_data_2022_2023_monthly.index, observation_data_2022_2023_monthly["SPEI"], width = 0.9*30, color = spei_colors)
+axs[2].axhline(0, color = "grey", zorder = 3)
+
+# Add line to denote moderately and severely dry conditions
+axs[2].set_ylim(-3, 2)
+axs[2].axhline(-1, color = "grey", zorder = 3, linestyle = "--", label = "Moderately dry")
+axs[2].axhline(-1.5, color = "grey", zorder = 3, linestyle = "--", label = "Severely dry")
+
+axs[2].text(observation_data_2022_2023_monthly.index[-1] - pd.Timedelta(days=110), -1.4, "Moderately dry", color = "grey", fontsize = 14)
+axs[2].text(observation_data_2022_2023_monthly.index[-1] - pd.Timedelta(days=110), -1.9, "Severely dry", color = "grey", fontsize = 14)
+
+# Add vertical line for the start of 2023
+axs[0].axvline(pd.Timestamp("2023-01-01"), color = "grey", linestyle = "--", zorder = 3)
+axs[1].axvline(pd.Timestamp("2023-01-01"), color = "grey", linestyle = "--", zorder = 3)
+axs[2].axvline(pd.Timestamp("2023-01-01"), color = "grey", linestyle = "--", zorder = 3)
+
 
 # Format the plot
 axs[0].set_ylabel("Maximum daily\ntemperature ($C^\circ$)")
-axs[1].set_ylabel("Cumulative rainfall ($\\text{mm}$)")
-axs[2].set_ylabel("SPEI ($-$)")
-axs[3].set_ylabel("Daily climactic\nwater deficit\n($\\text{mm}\\ \\text{d}^{-1}$)")
+axs[1].set_ylabel("Rainfall since January 1st ($\\text{mm}$)")
+axs[2].set_ylabel("SPEI-1 ($-$)")
 #axs[0].legend(loc="upper left")
-x_range = [pd.Timestamp("2022-1-1"), pd.Timestamp("2023-1-1")]
+x_range = [pd.Timestamp("2022-1-1"), pd.Timestamp("2023-12-30")]
 axs[0].set_xlim(x_range[0], x_range[1])
-plt.subplots_adjust(hspace=0)
+#plt.subplots_adjust(hspace=0)
 
 # Set x-axis to show months
 axs[1].set_xticks(pd.date_range(start=x_range[0], end=x_range[1], freq='MS'))
 axs[1].set_xticklabels([date.strftime('%b') for date in pd.date_range(start=x_range[0], end=x_range[1], freq='MS')])
 
+# Set y range
+axs[0].set_ylim(0, 40)
+
 # Add a,b labels
-axs[0].text(0.01, 0.90, '(a)', transform=axs[0].transAxes, fontsize=12, fontweight='bold')
-axs[1].text(0.01, 0.90, '(b)', transform=axs[1].transAxes, fontsize=12, fontweight='bold')
-axs[2].text(0.01, 0.90, '(c)', transform=axs[2].transAxes, fontsize=12, fontweight='bold')
-axs[3].text(0.01, 0.90, '(d)', transform=axs[3].transAxes, fontsize=12, fontweight='bold')
+axs[0].text(0.00, 1.05, '(a)', transform=axs[0].transAxes, fontsize=12, fontweight='bold')
+axs[1].text(0.00, 1.05, '(b)', transform=axs[1].transAxes, fontsize=12, fontweight='bold')
+axs[2].text(0.00, 1.05, '(c)', transform=axs[2].transAxes, fontsize=12, fontweight='bold')
+
+# Add custom legend to the first subplot
+custom_lines = [Line2D([0], [0], color='grey', lw=4, alpha=0.5),
+                Line2D([0], [0], color='black', lw=2),
+                Line2D([0], [0], color='red', lw=2)]
+axs[0].legend(custom_lines,
+              ["Tower, 1999-2018, 5th to 95th percentile",
+               "Tower, 1999-2018, median",
+               "Tower, 2022 - 2023"],
+              loc="upper left",
+              frameon=False,
+              framealpha=0)
+
+# Add rain fall totals to the second subplot
+year_2022_rainfall = observation_data_2022["Rainf"].values[-1]
+year_2023_rainfall = observation_data_2023["Rainf"].values[-1]
+median_year_rainfall = median_year["Rainf"].values[-1]
+axs[1].text(0.02, 0.90, f"2022: {year_2022_rainfall:1.0f} mm (Median: {median_year_rainfall:1.0f} mm)", transform=axs[1].transAxes, fontsize=10, fontweight='bold')
+axs[1].text(0.52, 0.90, f"2023: {year_2023_rainfall:1.0f} mm (Median: {median_year_rainfall:1.0f} mm)", transform=axs[1].transAxes, fontsize=10, fontweight='bold')
 
 """# Highlite summer
 for i in range(len(axs)):
