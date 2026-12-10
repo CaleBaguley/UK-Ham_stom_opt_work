@@ -12,8 +12,6 @@ import copy as cp
 keep_run_files = False
 keep_run_output_files = True
 
-initial_kmax = 0.5e-9
-
 # Master namelist folder
 namelist_folder = "../../namelists/namelists_xylem_impairment_kmax/"
 
@@ -24,7 +22,7 @@ variable_name = ['ximpair_leaf_weight_io', 'ximpair_new_kmax_weight_io', 'ximpai
 
 # Variable_values
 leaf_weight = np.linspace(0., 1., 11, endpoint=True)
-kmax_weight = np.linspace(0., 0.1, 11, endpoint=True)
+kmax_weight = np.linspace(0., 1., 11, endpoint=True)
 threshold_fraction = np.linspace(0., 0.1, 11, endpoint=True)
 
 # JULES executable address
@@ -110,8 +108,9 @@ for i, values in enumerate(variable_values):
 
     # Read the maximum PLC for the first pft
     maximum_plc = max(run_data["PLC_pft"].isel(pft = 0).values.flatten())
-    final_plc = run_data["impaired_kmax_pft"].isel(pft = 0).values.flatten()[-1]
-    final_plc = 100 * (1 - final_plc/initial_kmax)
+    initial_kmax = run_data["impaired_kmax_pft"].isel(pft = 0).values.flatten()[0]
+    final_kmax = run_data["impaired_kmax_pft"].isel(pft = 0).values.flatten()[-1]
+    final_plc = 100 * (1 - final_kmax/initial_kmax)
 
     # Save to csv
     print(f"Saving to csv: {current_run_id}, {values[0]}, {values[1]}, {values[0]}, {maximum_plc}, {final_plc}, {run_time}")

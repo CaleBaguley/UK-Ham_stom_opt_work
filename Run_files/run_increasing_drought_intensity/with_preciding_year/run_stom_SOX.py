@@ -1,8 +1,11 @@
 from Calibration.Namelist_management.Duplicate import duplicate
 from Calibration.Namelist_management.Edit_variable import edit_variable
+from Calibration.Namelist_management.Read import read_variable
 from Calibration.Run_JULES.Run_JULES import run_JULES
 import os
 import numpy as np
+import sys
+import re
 
 # -- Variables -- #
 # namelist folder
@@ -24,13 +27,24 @@ output_address = "/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/outpu
 JULES_executable_address = "/Users/jb14389/Desktop/JULES/src/V7.0/Xylem_imparement/build/bin/jules.exe"
 
 # Forcing data files folder
-forcing_data_folder = "/Users/jb14389/Desktop/JULES/data/Example met data/Alice_Holt/data/increasing_drought_intensity_with_normal_year/"
+forcing_data_folder = "/Users/jb14389/Desktop/UK-Ham_JULES_emulator/data/met/scenarios/reducing rainfall/"
+lai_data_folder = "/Users/jb14389/Desktop/UK-Ham_JULES_emulator/data/lai/scenarios_dlog/reducing rainfall/"
 
 forcing_data_files = [f for f in os.listdir(forcing_data_folder) if f.endswith(".nc")]
-
 forcing_data_files = np.sort(forcing_data_files)
 
-run_years = [int(f.split("_")[-1][:-3]) for f in forcing_data_files]
+lai_data_files = [f for f in os.listdir(lai_data_folder) if f.endswith(".nc")]
+lai_data_files = np.sort(lai_data_files)
+
+if(len(forcing_data_files) != len(lai_data_files)):
+    print("Error: Number of forcing data files and lai data files do not match.")
+    print("Forcing data files: ", len(forcing_data_files))
+    print("LAI data files: ", len(lai_data_files))
+    sys.exit(1)
+
+# Read years from the forcing data file name: Format UK-Ham_seq_2012_2022_2023.nc
+run_years = [ re.findall(r'\d+',f)[0] for f in forcing_data_files]
+
 
 # -- Setup -- #
 # Setup tmp namelist folder
@@ -72,6 +86,14 @@ for i, year in enumerate(run_years):
                   f"'{forcing_data_folder}{forcing_data_files[i]}'",
                   verbose=True)
 
+    # Change the input lai file
+    print(f"Changing input lai file to: {lai_data_folder}{lai_data_files[i]}")
+    edit_variable("tmp/drive.nml",
+                  "jules_prescribed",
+                  "file",
+                  f"'{lai_data_folder}{lai_data_files[i]}'",
+                  verbose=True)
+
     # output file
     edit_variable("tmp/output.nml",
                   "jules_output",
@@ -85,7 +107,8 @@ for i, year in enumerate(run_years):
     # terminal_output_address=f"{output_address}/2022_plus_{year}_run.out")
 
     # Remove any dump files from output folder
-    os.system(f"rm {output_address}/*.dump.*")
+    if (any('.dump.' in f for f in os.listdir(output_address))):
+        os.system(f"rm {output_address}/*.dump.*")
 
 # -- Clean up -- #
 # Remove the tmp folder
