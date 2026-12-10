@@ -3,12 +3,11 @@ file='/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/UK-Ham_
 /
 &jules_soil_props
 const_z=.true.,
-file='/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/UK-Ham_soils.txt',
+file='/Users/jb14389/Desktop/JULES/runs/roses/UK-Ham/1999-2020/namelists/UK-Ham_soils_soilgrids_ctrl.txt',
 nvars=9,
 tpl_name=9*'',
 use_file=9*.true.,
-var='b','hcap','sm_wilt','hcon','sm_crit','satcon','sathh',
-'sm_sat','albsoil',
+var='b','hcap','sm_wilt','hcon','sm_crit','satcon','sathh','sm_sat','albsoil'
 var_name='field1381','field342','field333','field332','field330','',
 '','','',
 /
